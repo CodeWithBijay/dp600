@@ -96,14 +96,24 @@ function topic(i,tab='concept'){
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div><p class="row"><button id="retry">Retry quiz</button>${more.length?`<button class="p" id="moreQ">More practice: ${more.length} extra, easy to hard</button>`:''}</p></div>
  <div class="row"><button id="prevT">← Previous</button><button class="p" id="nextT"></button></div></article></div>`);
- const shown=items.map(()=>false);
+ // answer everything first; one button at the end checks the whole quiz
+ let shown=false,armed=false;
  function draw(k){const it=items[k],el=$('q'+k);
-  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}${it.q.n>1?` · choose ${it.q.n}`:''}</p><p><b>${esc(it.q.q)}</b></p>${optsHtml(it,shown[k])}${shown[k]?`<p role="status"><b>${isRight(it)?'Correct!':'Not quite.'}</b></p>`:`<button class="p" data-c ${it.sel.size===it.q.n?'':'disabled'}>Check answer</button>`}`;
-  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(k)});
-  const c=el.querySelector('[data-c]');if(c)c.onclick=()=>{shown[k]=true;prog[it.q.id]=isRight(it)?1:0;tick();save();draw(k);
-   marks(i)};
+  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}${it.q.n>1?` · choose ${it.q.n}`:''}</p><p><b>${esc(it.q.q)}</b></p>${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct!':it.sel.size?'Not quite.':'Not answered.'}</b></p>`:''}`;
+  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);armed=false;draw(k);foot();$('q'+k).querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
  }
- $('quiz').innerHTML=items.map((_,k)=>`<div class="card" id="q${k}"></div>`).join('');items.forEach((_,k)=>draw(k));
+ const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
+ function foot(){
+  const left=items.length-answered(),right=items.filter(isRight).length;
+  $('qfoot').innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p>`
+   :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" id="checkAll" ${items.some(it=>it.sel.size)?'':'disabled'}>${armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
+  if($('checkAll'))$('checkAll').onclick=()=>{
+   if(answered()<items.length&&!armed){armed=true;foot();return}
+   shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();
+   items.forEach((_,k)=>draw(k));foot();marks(i);$('q0').scrollIntoView();
+  };
+ }
+ $('quiz').innerHTML=items.map((_,k)=>`<div class="card" id="q${k}"></div>`).join('')+'<div class="card" id="qfoot"></div>';items.forEach((_,k)=>draw(k));foot();
  $('app').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(window.innerWidth<=760)tocOpen=false;topic(+b.dataset.t)});
  $('tog').onclick=()=>{tocOpen=!tocOpen;$('app').querySelector('.shell').classList.toggle('closed',!tocOpen);$('tog').setAttribute('aria-expanded',tocOpen)};
  const show=t=>{tab=t;stopLesson();const k=order.indexOf(t),nx=order[k+1];
