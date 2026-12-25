@@ -7,6 +7,20 @@ function tick(n=1){days[dayKey()]=(days[dayKey()]||0)+n;keep('dp600.days',days)}
 function streak(){const d=new Date();if(!days[dayKey(d)])d.setDate(d.getDate()-1);let n=0;while(days[dayKey(d)]){n++;d.setDate(d.getDate()-1)}return n}
 const unseen=()=>ALL.filter(q=>!(q.id in prog));
 
+// home page charts: one colour, every value written out
+const share=(a,b)=>b?Math.floor(100*a/b):0;
+const ring=(label,a,b,note)=>`<div class="card ring"><svg viewBox="0 0 36 36" role="img" aria-label="${label}: ${a} of ${b}"><circle class="track" cx="18" cy="18" r="15.9155"/>${a?`<circle class="val" cx="18" cy="18" r="15.9155" stroke-dasharray="${Math.max(1,100*a/b)} 100"/>`:''}<text x="18" y="21">${share(a,b)}%</text></svg><div><b>${a} <small>of ${b}</small></b><span>${label}</span><span class="mute">${note}</span></div></div>`;
+function performance(){
+ const q=stats(ALL),labIds=Object.values(TOPIC_LABS).flat(),passed=SKILLS.filter((_,i)=>prog['pass-'+i]).length;
+ const rows=GROUPS.map(g=>{const ids=ORDER.filter(i=>SKILLS[i].g===g),pct=Math.floor(ids.reduce((a,i)=>a+topicPct(i),0)/ids.length),n=ids.filter(topicDone).length;
+  return`<div class="hbar" title="${esc(g)}: ${pct}% complete, ${n} of ${ids.length} topics"><span>${esc(g)}</span><div class="meter"><i style="width:${pct}%"></i></div><b>${pct}%</b><small class="mute">${n} of ${ids.length} topics</small></div>`}).join('');
+ const last=[...Array(14)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-13+k);return[d,days[dayKey(d)]||0]}),max=Math.max(1,...last.map(x=>x[1])),total=last.reduce((a,x)=>a+x[1],0);
+ return`<h2>Your performance</h2>
+ <div class="rings">${ring('Topics completed',topicsDone(),SKILLS.length,'Concept, video, lab and quiz')}${ring('Quizzes passed',passed,SKILLS.length,'All answers correct')}${ring('Questions completed',q.done,q.n,`${q.right} correct · ${q.done-q.right} wrong`)}${ring('Lab tasks solved',labIds.filter(x=>prog['lab-'+x]).length,labIds.length,'SQL, KQL, DAX and Fabric')}</div>
+ <div class="card"><h3 style="margin-top:0">Progress by section</h3>${rows}</div>
+ <div class="card"><h3 style="margin-top:0">Questions answered, last 14 days</h3><p class="mute">${total} in total</p><div class="cols">${last.map(([d,n])=>`<div title="${d.toLocaleDateString()}: ${n} questions"><em>${n||''}</em><i style="height:${Math.round(90*n/max)}px"></i><span>${d.getDate()}</span></div>`).join('')}</div></div>`;
+}
+
 function dashboard(){
  let date='';try{date=localStorage.getItem('dp600.date')||''}catch(e){}
  const left=date?Math.ceil((new Date(date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null,t=stats(ALL),missed=ALL.filter(q=>prog[q.id]===0).length;
@@ -14,7 +28,7 @@ function dashboard(){
  $('app').insertAdjacentHTML('beforeend',`<section class="dash" aria-label="Your dashboard">
  <div class="tiles">${tile('Exam in',left===null||left<0?'–':left+' days',left===null?'Set a date in Study plan':'Keep going')}${tile('Today',days[dayKey()]||0,'questions answered')}${tile('Streak',streak(),'days in a row')}${tile('Correct',t.done?Math.round(100*t.right/t.done)+'%':'–',`${t.done} of ${t.n} tried`)}</div>
  <div class="card"><b>Quick practice</b><div class="row"><button data-q="8">10 minutes</button><button data-q="20">25 minutes</button><button data-q="40">50 minutes</button>
- <button class="p" id="new25">25 new questions</button><button id="miss" ${missed?'':'disabled'}>${missed} missed</button></div></div></section>`);
+ <button class="p" id="new25">25 new questions</button><button id="miss" ${missed?'':'disabled'}>${missed} missed</button></div></div>${performance()}</section>`);
  $('app').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{go('practice');run(pick(ALL,+b.dataset.q))});
  $('new25').onclick=()=>{go('practice');run(shuffle(unseen().length?unseen():ALL).slice(0,25))};
  $('miss').onclick=()=>{go('practice');run(shuffle(ALL.filter(q=>prog[q.id]===0)).slice(0,25))};

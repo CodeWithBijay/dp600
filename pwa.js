@@ -7,7 +7,8 @@ if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname
 navigator.storage?.persist?.().catch(()=>{});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;paintInstall()});
 addEventListener('appinstalled',()=>{installPrompt=null;paintInstall()});
-const installCard=()=>`<div class="card"><h3 style="margin-top:0">Use it as an app</h3><div id="installBox"></div></div>`;
+// the Claude preview cannot install the app
+const installCard=()=>/claude/.test(location.hostname)?'':`<div class="card"><h3 style="margin-top:0">Use it as an app</h3><div id="installBox"></div></div>`;
 function paintInstall(){
  const box=document.getElementById('installBox');if(!box)return;
  box.innerHTML=installed()?'<p>✓ You are using the installed app.</p>'

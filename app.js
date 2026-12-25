@@ -55,8 +55,10 @@ const pick=(list,n)=>shuffle(list).sort((a,b)=>rank(a)-rank(b)).slice(0,n);
 const rank=q=>!(q.id in prog)?0:prog[q.id]?2:1;
 
 // a topic has parts (concept, video, lab, quiz); each is 0 to 1, and the topic percent is their average
-const partDone=(i,k)=>k==='quiz'?SKILLS[i].qs.filter((_,j)=>prog[i+'.'+j]===1).length/SKILLS[i].qs.length
+const partDone=(i,k)=>k==='quiz'?prog['pass-'+i]?1:0
  :k==='lab'?TOPIC_LABS[i].filter(x=>prog['lab-'+x]).length/TOPIC_LABS[i].length:prog['read-'+i+'-'+k]?1:0;
+// quizzes already fully correct before this rule still count
+if(!prog.passRule){SKILLS.forEach((s,i)=>{if(s.qs.every((_,j)=>prog[i+'.'+j]===1))prog['pass-'+i]=1});prog.passRule=1;save()}
 const partsOf=i=>['concept','video',...(TOPIC_LABS[i]?['lab']:[]),'quiz'];
 const topicPct=i=>Math.floor(100*partsOf(i).reduce((a,k)=>a+partDone(i,k),0)/partsOf(i).length);
 const topicDone=i=>topicPct(i)===100;
@@ -105,11 +107,13 @@ function topic(i,tab='concept'){
  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
  function foot(){
   const left=items.length-answered(),right=items.filter(isRight).length;
-  $('qfoot').innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p>`
+  $('qfoot').innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p>${right===items.length?'<p class="good">✓ Passed. This quiz counts in your progress.</p>'
+   :`<p class="bad">✗ ${prog['pass-'+i]?'Not all correct. You passed this quiz before, so it still counts.':'Not passed. Every answer must be correct before this quiz counts.'}</p><button class="p" id="again">Retake quiz</button>`}`
    :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" id="checkAll" ${items.some(it=>it.sel.size)?'':'disabled'}>${armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
+  if($('again'))$('again').onclick=()=>{topic(i,'quiz');window.scrollTo(0,0)};
   if($('checkAll'))$('checkAll').onclick=()=>{
    if(answered()<items.length&&!armed){armed=true;foot();return}
-   shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();
+   shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);if(items.every(isRight))prog['pass-'+i]=1;save();
    items.forEach((_,k)=>draw(k));foot();marks(i);$('q0').scrollIntoView();
   };
  }
