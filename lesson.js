@@ -78,7 +78,11 @@ function lesson(i,box){
  stopLesson();
  const list=scenes(i),say=window.speechSynthesis,cues=typeof VOICE!=='undefined'&&VOICE[i];
  // recorded narration when it matches the scenes; the browser's own voice otherwise
- let rec=cues&&cues.length===list.length+1?new Audio(`voice/t${String(i).padStart(2,'0')}.mp3`):null;if(rec)rec.preload='metadata';
+ let rec=cues&&cues.length===list.length+1?new Audio(`voice/t${String(i).padStart(2,'0')}.mp3`):null;if(rec){rec.preload='metadata';
+  // once the video is on screen, hold the whole file so that jumping between scenes works on any host
+  const a=rec,url=a.src,seen=new IntersectionObserver(e=>{if(!e[0].isIntersecting)return;seen.disconnect();
+   fetch(url).then(r=>r.ok?r.blob():null).then(b=>{if(b&&a.paused&&box.isConnected)a.src=URL.createObjectURL(b)}).catch(()=>{})});
+  seen.observe(box)}
  let n=0,playing=false,voice=!!(rec||say),timer=0,run=0;
  box.innerHTML=`<div class="video"><div class="screen" aria-live="polite"></div><div class="vbar"><i></i></div>
  <div class="vctl"><button class="p" data-v="play">▶ Play</button><button data-v="back" aria-label="Previous scene">⏮</button><button data-v="next" aria-label="Next scene">⏭</button>${voice?'<button data-v="voice">🔊 Voice on</button>':''}<span class="mute"></span></div></div>`;
