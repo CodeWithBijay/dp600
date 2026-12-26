@@ -5,6 +5,7 @@ const DOMAINS=[['Maintain a data analytics solution','25–30%'],['Prepare data'
  .forEach(([g,d,list])=>list.forEach(i=>Object.assign(SKILLS[i],{g,d})));
 const ALL=[];SKILLS.forEach((s,i)=>s.qs.forEach((q,j)=>ALL.push({...q,id:i+'.'+j,s:i,d:s.d})));
 BANK.forEach(q=>ALL.push({...q,id:'x'+q.k}));
+reviewQuestions(ALL);
 // question text: escape, then show `code` as code
 const md=t=>esc(t).replace(/`([^`]+)`/g,'<code>$1</code>');
 const $=id=>document.getElementById(id);
