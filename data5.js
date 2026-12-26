@@ -222,4 +222,4 @@ D(['Create DateTime parameters named exactly RangeStart and RangeEnd and filter 
 in Rows`,L+'power-bi/connect-data/incremental-refresh-overview');
 
 function deep(i){const d=DEEP[i];if(!d)return'';
- return`<div class="deep"><h4 class="kh">Go deeper: exam details</h4><p class="mute">Learn the basics above first, then these.</p><ul>${d.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${d.c?`<pre tabindex="0">${esc(d.c)}</pre>`:''}${d.l?`<p class="mute">Microsoft page to read: <a href="${d.l}" target="_blank" rel="noopener">${esc(d.l.split('/').pop().split('?')[0].replace(/-/g,' '))}</a></p>`:''}</div>`}
+ return`<div class="deep"><h4 class="kh">Go deeper: exam details</h4><p class="mute">Learn the basics above first, then these.</p><ol>${d.p.map(x=>`<li><span>${mark(x)}</span></li>`).join('')}</ol>${d.c?`<pre tabindex="0">${esc(d.c)}</pre>`:''}${d.l?`<p class="mute">Microsoft page to read: <a href="${d.l}" target="_blank" rel="noopener">${esc(d.l.split('/').pop().split('?')[0].replace(/-/g,' '))}</a></p>`:''}</div>`}

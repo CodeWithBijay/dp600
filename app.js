@@ -81,7 +81,7 @@ let tocOpen=null;
 function topic(i,tab='concept'){
  stopLesson();
  go('learn');
- const s=SKILLS[i],items=prep(ALL.filter(q=>q.s===i&&!q.x)),more=ALL.filter(q=>q.s===i&&q.x),gi=GROUPS.indexOf(s.g);
+ const s=SKILLS[i],items=prep(ALL.filter(q=>q.s===i&&!q.x)),gi=GROUPS.indexOf(s.g);
  const same=SKILLS.map((x,n)=>n).filter(n=>SKILLS[n].g===s.g);
  const num=n=>`${gi+1}.${same.indexOf(n)+1}`;
  const subs={concept:'📘 Concept',video:'🎬 Video lesson',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},order=Object.keys(subs);
@@ -93,11 +93,11 @@ function topic(i,tab='concept'){
  <article><h2 class="title">${num(i)} ${esc(s.t)}</h2>
  <p class="mute"></p><div class="meter meterT"><i></i></div>
  <h3 id="subTitle" class="subtitle"></h3>
- <div id="pane-concept"><div id="guideBox"></div><p class="row"><button data-read="concept"></button></p></div>
- <div id="pane-video"><div id="videoBox"></div><p class="row"><button data-read="video"></button></p></div>
+ <div id="pane-concept"><div id="guideBox"></div></div>
+ <div id="pane-video"><div id="videoBox"></div></div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
- <div id="pane-quiz"><div id="quiz"></div><p class="row"><button id="retry">Retry quiz</button>${more.length?`<button class="p" id="moreQ">More practice: ${more.length} extra, easy to hard</button>`:''}</p></div>
- <div class="row"><button id="prevT">← Previous</button><button class="p" id="nextT"></button></div></article></div>`);
+ <div id="pane-quiz"><div id="quiz"></div></div>
+ <div class="row"><button id="prevT">← Previous</button><button data-read="concept"></button><button data-read="video"></button><button class="p" id="nextT"></button></div></article></div>`);
  // answer everything first; one button at the end checks the whole quiz
  let shown=false,armed=false;
  function draw(k){const it=items[k],el=$('q'+k);
@@ -107,7 +107,7 @@ function topic(i,tab='concept'){
  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
  function foot(){
   const left=items.length-answered(),right=items.filter(isRight).length;
-  $('qfoot').innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p>${right===items.length?'<p class="good">✓ Passed. This quiz counts in your progress.</p>'
+  $('qfoot').innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p>${right===items.length?'<p class="good">✓ Passed. This quiz counts in your progress.</p><button id="again">Retake quiz</button>'
    :`<p class="bad">✗ ${prog['pass-'+i]?'Not all correct. You passed this quiz before, so it still counts.':'Not passed. Every answer must be correct before this quiz counts.'}</p><button class="p" id="again">Retake quiz</button>`}`
    :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" id="checkAll" ${items.some(it=>it.sel.size)?'':'disabled'}>${armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
   if($('again'))$('again').onclick=()=>{topic(i,'quiz');window.scrollTo(0,0)};
@@ -122,6 +122,7 @@ function topic(i,tab='concept'){
  $('tog').onclick=()=>{tocOpen=!tocOpen;$('app').querySelector('.shell').classList.toggle('closed',!tocOpen);$('tog').setAttribute('aria-expanded',tocOpen)};
  const show=t=>{tab=t;stopLesson();const k=order.indexOf(t),nx=order[k+1];
   order.forEach(n=>$('pane-'+n).hidden=n!==t);
+  $('app').querySelectorAll('[data-read]').forEach(b=>b.hidden=b.dataset.read!==t);
   $('app').querySelectorAll('[data-sub]').forEach(b=>{const on=b.dataset.sub===t;b.classList.toggle('sel',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('subTitle').textContent=subs[t];
   $('prevT').disabled=i===ORDER[0]&&!k;$('nextT').hidden=!nx&&i===ORDER[ORDER.length-1];$('nextT').textContent=nx?`Next: ${subs[nx]} →`:'Next topic →'};
@@ -134,8 +135,7 @@ function topic(i,tab='concept'){
   if(order[k+1])show(order[k+1]);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
  lesson(i,$('videoBox'));if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
- if($('moreQ'))$('moreQ').onclick=()=>{go('practice');run(shuffle(more).sort((a,b)=>rank(a)-rank(b)||a.h-b.h).slice(0,20).sort((a,b)=>a.h-b.h))};
- $('homeB').onclick=()=>go('home');$('retry').onclick=()=>{topic(i,'quiz');window.scrollTo(0,0)};
+ $('homeB').onclick=()=>go('home');
 }
 
 function practice(){

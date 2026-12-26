@@ -76,11 +76,15 @@ function scenes(i){
 let stopLesson=()=>{};
 function lesson(i,box){
  stopLesson();
- const list=scenes(i),say=window.speechSynthesis;let n=0,playing=false,voice=!!say,timer=0,run=0;
+ const list=scenes(i),say=window.speechSynthesis,cues=typeof VOICE!=='undefined'&&VOICE[i];
+ // recorded narration when it matches the scenes; the browser's own voice otherwise
+ let rec=cues&&cues.length===list.length+1?new Audio(`voice/t${String(i).padStart(2,'0')}.mp3`):null;if(rec)rec.preload='metadata';
+ let n=0,playing=false,voice=!!(rec||say),timer=0,run=0;
  box.innerHTML=`<div class="video"><div class="screen" aria-live="polite"></div><div class="vbar"><i></i></div>
- <div class="vctl"><button class="p" data-v="play">▶ Play</button><button data-v="back" aria-label="Previous scene">⏮</button><button data-v="next" aria-label="Next scene">⏭</button>${say?'<button data-v="voice">🔊 Voice on</button>':''}<span class="mute"></span></div></div>`;
+ <div class="vctl"><button class="p" data-v="play">▶ Play</button><button data-v="back" aria-label="Previous scene">⏮</button><button data-v="next" aria-label="Next scene">⏭</button>${voice?'<button data-v="voice">🔊 Voice on</button>':''}<span class="mute"></span></div></div>`;
  const q=x=>box.querySelector(x);
- const halt=()=>{run++;clearTimeout(timer);if(say)say.cancel()};
+ const hush=()=>{clearTimeout(timer);if(say)say.cancel();if(rec)rec.pause()};
+ const halt=()=>{run++;hush()};
  function show(){
   const c=list[n];
   q('.screen').innerHTML=`<div class="scene"><small>${esc(c.k)}</small><div class="big" aria-hidden="true">${c.ic}</div><h3>${esc(c.h)}</h3>${c.pic?art(SKILLS[i].t):''}<p>${esc(c.t)}</p>${c.ex?`<p class="like"><b>🏠 Think of it like this</b>${esc(c.ex)}</p>`:''}${c.a?`<p class="ans">${esc(c.a)}</p>`:''}</div>`;
@@ -91,8 +95,12 @@ function lesson(i,box){
   halt();show();if(!playing)return;
   const c=list[n],text=bare(`${c.h}. ${c.t} ${c.ex?'Think of it like this. '+c.ex:''} ${c.a?'The answer is: '+c.a:''}`),id=run,started=Date.now();
   const atLeast=c.pic?6000:2500,read=Math.max(atLeast,text.split(' ').length*420);
-  const go=()=>{if(id!==run)return;run++;clearTimeout(timer);if(say)say.cancel();if(n<list.length-1){n++;step()}else{playing=false;show()}};
-  if(voice){const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.95;
+  const go=()=>{if(id!==run)return;run++;hush();if(n<list.length-1){n++;step()}else{playing=false;show()}};
+  if(voice&&rec){const to=cues[n+1],end=()=>{if(id!==run)return;rec.ontimeupdate=rec.onended=null;rec.pause();timer=setTimeout(go,Math.max(200,atLeast-(Date.now()-started)))};
+   const fail=()=>{if(id!==run)return;rec=null;step()};
+   rec.ontimeupdate=()=>{if(rec&&rec.currentTime>=to-.2)end()};rec.onended=end;rec.onerror=fail;
+   rec.currentTime=cues[n];rec.play().catch(fail)}
+  else if(voice&&say){const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.95;
    u.onend=()=>{if(id===run){clearTimeout(timer);timer=setTimeout(go,Math.max(700,atLeast-(Date.now()-started)))}};
    say.speak(u);timer=setTimeout(go,read*2)}
   else timer=setTimeout(go,read);
