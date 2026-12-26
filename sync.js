@@ -64,6 +64,10 @@ async function sync(){
  }finally{syncBusy=false;const m=document.getElementById('syncMsg');if(m)m.textContent=syncNote}
 }
 
+// after 10 minutes without activity the PIN is needed again; the time is shared by all tabs
+const SEEN='dp600.seen',IDLE=6e5;
+const seen=()=>+getItem(SEEN)||0,expired=()=>seen()>0&&Date.now()-seen()>IDLE;
+const markSeen=t=>{try{localStorage.setItem(SEEN,t)}catch(e){}};
 // the Claude preview cannot reach the server
 const preview=/claude/.test(location.hostname);
 const syncCard=()=>preview?'':`<div class="card"><h3 style="margin-top:0">PIN and sync</h3><div id="syncBox"></div></div>`;
@@ -73,24 +77,32 @@ function paintSync(){
   :`<p class="mute">Enter your 6-digit PIN to open your synced progress.</p><div class="row"><button class="p" id="syncOpen">Enter PIN</button></div>`)+`<p id="syncMsg" role="status">${syncNote}</p>`;
  const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn};
  on('syncNow',()=>{document.getElementById('syncMsg').textContent='Syncing…';sync()});
- on('syncLock',()=>{pass('');syncNote='';paintSync();askPin()});
+ on('syncLock',()=>{syncNote='';lockNow()});
  on('syncOpen',()=>askPin());
 }
 function openDashboard(){go('home');document.querySelector('[aria-label="Your dashboard"]')?.scrollIntoView()}
-async function askPin(){
+function lockNow(){markSeen(1);pass('');paintSync();const d=document.getElementById('lock');if(d){d.close();d.remove()}askPin(true)}
+function stillHere(){
+ if(preview||!seen())return;
+ if(expired()){if(!document.querySelector('#lock[data-must]'))lockNow()}
+ else if(!document.querySelector('#lock')&&Date.now()-seen()>5000)markSeen(Date.now());
+}
+// must = this device was signed in, so there is no way past without the PIN
+async function askPin(must){
  if(preview||document.getElementById('lock'))return;
- let set;
- try{const r=await syncPost({action:'status'});if(!r.ok)throw r.status;set=(await r.json()).set}
+ let set=true;
+ if(!must)try{const r=await syncPost({action:'status'});if(!r.ok)throw r.status;set=(await r.json()).set}
  catch(e){syncNote=e===503?'PIN sign-in is not switched on yet.':'Could not reach the server. Try again when you are online.';const m=document.getElementById('syncMsg');if(m)m.textContent=syncNote;return}
- const d=document.createElement('dialog');d.id='lock';d.setAttribute('aria-labelledby','lockH');
+ const d=document.createElement('dialog');d.id='lock';if(must)d.dataset.must='1';d.setAttribute('aria-labelledby','lockH');
  const field=(id,label)=>`<label for="${id}">${label}</label><input id="${id}" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="off" required>`;
  d.innerHTML=`<form><h2 id="lockH">${set?'Enter your PIN':'Create your 6-digit PIN'}</h2><p class="mute">${set?'It opens your dashboard and progress.':'Only you should do this. Remember it: it opens your progress on every device.'}</p>
   ${field('pin1',set?'6-digit PIN':'New PIN')}${set?'':field('pin2','Type it again')}<p id="pinMsg" role="status"></p>
-  <button class="p">${set?'Unlock':'Create PIN'}</button><button type="button" id="pinSkip">Practise without signing in</button></form>`;
+  <button class="p">${set?'Unlock':'Create PIN'}</button>${must?'':'<button type="button" id="pinSkip">Practise without signing in</button>'}</form>`;
  document.body.append(d);d.showModal();
  const say=t=>d.querySelector('#pinMsg').textContent=t,close=()=>{d.close();d.remove()};
  d.addEventListener('cancel',e=>e.preventDefault());
- d.querySelector('#pinSkip').onclick=()=>{try{sessionStorage.setItem('dp600.skip','1')}catch(e){}close()};
+ d.addEventListener('close',()=>{if(d.isConnected)d.showModal()});
+ const skipB=d.querySelector('#pinSkip');if(skipB)skipB.onclick=()=>{try{sessionStorage.setItem('dp600.skip','1')}catch(e){}close()};
  d.querySelector('form').onsubmit=async e=>{
   e.preventDefault();
   const pin=d.querySelector('#pin1').value;
@@ -99,7 +111,9 @@ async function askPin(){
   say('Checking…');
   try{
    const r=await syncPost({action:set?'unlock':'create',pin}),j=await r.json();
-   if(r.ok){pass(j.token);if(!pass())return say('This browser is blocking storage, so sign-in cannot be kept.');close();openDashboard();await sync();openDashboard();return}
+   if(r.ok){pass(j.token);if(!pass())return say('This browser is blocking storage, so sign-in cannot be kept.');markSeen(Date.now());close();
+    if(must){await sync();paintSync();return} // stay where you were
+    openDashboard();await sync();openDashboard();return}
    d.querySelectorAll('input').forEach(x=>x.value='');d.querySelector('#pin1').focus();
    say(j.error==='wrong'?(j.left?`Wrong PIN. ${j.left} tries left before a pause.`:'Wrong PIN. Sign-in is now paused for a while.')
     :j.error==='locked'?'Too many wrong tries. Wait 15 to 60 minutes.'
@@ -109,10 +123,12 @@ async function askPin(){
  };
 }
 if(!preview){
+ ['pointerdown','pointermove','keydown','wheel','touchstart','scroll'].forEach(n=>addEventListener(n,stillHere,{capture:true,passive:true}));
  addEventListener('load',()=>{let skip;try{skip=sessionStorage.getItem('dp600.skip')}catch(e){}
-  if(pass())sync();else if(!skip)askPin()});
+  if(expired())lockNow();else if(pass()){stillHere();sync()}else if(!skip)askPin()});
  addEventListener('online',sync);
- document.addEventListener('visibilitychange',sync);
- // send new answers up shortly after they happen
- setInterval(()=>{if(pass()&&!sameFlat(flatten(),readJson(SYNC_BASE,{})))sync()},15000);
+ document.addEventListener('visibilitychange',()=>{if(expired())stillHere();else sync()});
+ setInterval(()=>{if(window.speechSynthesis?.speaking)stillHere();if(expired())stillHere();
+  // send new answers up shortly after they happen
+  else if(pass()&&!sameFlat(flatten(),readJson(SYNC_BASE,{})))sync()},5000);
 }
