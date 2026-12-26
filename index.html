@@ -170,6 +170,19 @@ body.side #page.closed{grid-template-columns:64px minmax(0,1fr)}#page.closed #me
 .hbar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3em 7em;gap:10px;align-items:center;margin:10px 0}.hbar .meter{background:rgba(94,234,212,.18)}.hbar b{text-align:right}
 .cols{display:flex;gap:2px;align-items:flex-end;border-bottom:1px solid var(--line);padding-top:6px}.cols div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:.72rem}.cols i{width:70%;max-width:24px;background:var(--acc);border-radius:4px 4px 0 0}.cols em{font-style:normal}.cols span{color:var(--mute);padding:2px 0}
 @media(max-width:700px){.rings{grid-template-columns:1fr}.hbar{grid-template-columns:minmax(0,1fr) 3em}.hbar span,.hbar small{grid-column:1/-1}}
+.guide{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;scroll-margin-top:8px}
+.ghead{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);color:var(--mute);font-size:.9rem}.ghead .meter{flex:1;margin:0}
+.gbody{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.gbody.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.gbody.two .try{border-top:0;border-left:1px solid var(--line)}}
+.learn,.try{padding:16px 18px;min-width:0}.try{background:#04101d;border-top:1px solid var(--line)}
+.learn>small,.try>small,.ide small{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:.72rem;color:var(--acc);font-weight:700}
+.learn h4{margin:6px 0 10px;font-size:1.3rem}.learn h5{margin:14px 0 0;color:var(--sky);font-size:1rem}.learn .lead{font-size:1.15rem}
+.try button[data-g]{display:block;width:100%;text-align:left;margin:8px 0;white-space:normal}
+.try button.right{border-color:var(--ok);background:var(--okbg)}.try button.wrong{border-color:var(--no);background:var(--nobg)}
+.words dt{font-weight:700;color:var(--gold);margin-top:12px}.words dd{margin:2px 0 0}
+.gfoot{display:flex;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line)}
+.card.ide{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}.ide>div{min-width:0}
+.ide-r{background:#04101d;border:1px solid var(--line);border-radius:10px;padding:12px}.ide-r textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace}
 </style>
 </head>
 <body>
@@ -193,7 +206,7 @@ body.side #page.closed{grid-template-columns:64px minmax(0,1fr)}#page.closed #me
 <script src="keys.js"></script>
 <script src="examples.js"></script>
 <script src="lesson.js"></script>
-<script src="labs.js"></script>
+<script src="begin.js"></script><script src="guide.js"></script><script src="labs.js"></script>
 <script src="road.js"></script>
 <script src="more.js"></script>
 <script src="extra.js"></script>

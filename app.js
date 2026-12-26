@@ -93,7 +93,7 @@ function topic(i,tab='concept'){
  <article><h2 class="title">${num(i)} ${esc(s.t)}</h2>
  <p class="mute"></p><div class="meter meterT"><i></i></div>
  <h3 id="subTitle" class="subtitle"></h3>
- <div id="pane-concept"><div class="card">${outline(i)}${art(s.t)}${keys(s)}${topicSheet(i)}${deep(i)}</div><p class="row"><button data-read="concept"></button></p></div>
+ <div id="pane-concept"><div id="guideBox"></div><p class="row"><button data-read="concept"></button></p></div>
  <div id="pane-video"><div id="videoBox"></div><p class="row"><button data-read="video"></button></p></div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div><p class="row"><button id="retry">Retry quiz</button>${more.length?`<button class="p" id="moreQ">More practice: ${more.length} extra, easy to hard</button>`:''}</p></div>
@@ -132,6 +132,7 @@ function topic(i,tab='concept'){
   // moving on from the concept or video ticks it
   if(tab==='concept'||tab==='video'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
   if(order[k+1])show(order[k+1]);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
+ guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
  lesson(i,$('videoBox'));if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
  if($('moreQ'))$('moreQ').onclick=()=>{go('practice');run(shuffle(more).sort((a,b)=>rank(a)-rank(b)||a.h-b.h).slice(0,20).sort((a,b)=>a.h-b.h))};
  $('homeB').onclick=()=>go('home');$('retry').onclick=()=>{topic(i,'quiz');window.scrollTo(0,0)};

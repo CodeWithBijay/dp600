@@ -64,17 +64,15 @@ const bare=t=>String(t).replace(/\s+/g,' ').trim();
 function scenes(i){
  const s=SKILLS[i],pts=s.notes.flatMap(n=>n.split(/(?<=\.)\s+(?=[A-Z][\w -]{1,24}: )/));
  return[
-  {k:'The big idea',ic:'💡',h:s.t,t:s.sum},
+  {k:'Start here',ic:'❓',h:'Why does this matter?',t:BEGIN[i].why},
+  {k:'In plain words',ic:'💡',h:s.t,t:BEGIN[i].what},
   {k:'Everyday example',ic:'🏠',h:'Picture it like this',t:PLAIN[i]},
+  ...BEGIN[i].words.map(([w,m],n)=>({k:`New word ${n+1} of ${BEGIN[i].words.length}`,ic:'📖',h:w,t:`It means ${m}.`})),
   {k:'See it',ic:'🗺️',h:'The picture',t:'Look at the diagram and follow it from the start.',pic:1},
   ...pts.map((p,n)=>{const m=p.match(/^([^:.]{2,34}):\s+(.*)$/);return{k:`Key point ${n+1} of ${pts.length}`,ic:['🎯','🔑','⚡','📌'][n%4],h:m?m[1]:'Remember',t:m?m[2][0].toUpperCase()+m[2].slice(1):p,ex:EX[i][n]}}),
+  {k:'Quick recap',ic:'✅',h:'What you just learned',t:`${BEGIN[i].what} The words to remember are: ${BEGIN[i].words.map(w=>w[0]).join(', ')}.`},
   {k:'Check yourself',ic:'🧠',h:s.card[0],t:'Think of your answer.',a:s.card[1]}];
 }
-function outline(i){
- const s=SKILLS[i];
- return`<div class="outline"><h4 class="kh">Outline</h4><ol><li><b>The idea</b> ${esc(s.sum)}</li><li><b>Everyday example</b> ${esc(PLAIN[i])}</li><li><b>Picture and ${scenes(i).filter(c=>c.k.startsWith("Key")).length} key points</b> below</li><li><b>Test yourself</b> ${s.qs.length} questions in the Quiz section</li></ol></div>`;
-}
-
 let stopLesson=()=>{};
 function lesson(i,box){
  stopLesson();

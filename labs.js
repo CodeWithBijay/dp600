@@ -108,10 +108,10 @@ function labs(){
  wireTask(k,i,()=>{labAt[k]=(i+1)%list.length;labs()});
 }
 const LAB_NOTE={sql:'Your query really runs, on a small SQLite engine that accepts common T-SQL such as TOP. Some Fabric T-SQL will not work here.',kql:'Your query really runs, on a practice engine that knows where, project, extend, summarize, sort, top, take, distinct and count.',dax:'DAX cannot run in a web page. Check looks for the key parts in your text, so compare with the model answer too.'};
-function taskCard(k,i,title){const[task,hint]=LABS[k][1][i],id=k+i;return`<div class="card"><p><b>${title}: ${esc(task)}</b></p>
- <details><summary>Tables</summary><p>${esc(TABLES)}</p></details><details><summary>Hint</summary><p>${esc(hint)}</p></details>
+function taskCard(k,i,title){const[task,hint]=LABS[k][1][i],id=k+i;return`<div class="card ide"><div class="ide-l"><small>Instructions</small><p><b>${title}: ${esc(task)}</b></p>
+ <details><summary>Tables</summary><p>${esc(TABLES)}</p></details><details><summary>Hint</summary><p>${esc(hint)}</p></details></div><div class="ide-r"><small>Your code</small>
  <textarea id="code" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your ${LABS[k][0]} code" placeholder="Type your ${LABS[k][0]} here">${esc(drafts[id]||'')}</textarea>
- <div class="row"><button class="p" id="runB">${k==='dax'?'Check':'Run and check'}</button><button id="ansB">Show answer</button><button id="nextL">Next task →</button></div><div id="out" role="status"></div></div>`}
+ <div class="row"><button class="p" id="runB">${k==='dax'?'Check':'Run and check'}</button><button id="ansB">Show answer</button><button id="nextL">Next task →</button></div><div id="out" role="status"></div></div></div>`}
 function wireTask(k,i,next){const list=LABS[k][1],answer=list[i][2],id=k+i;
  if(next)$('nextL').onclick=next;else $('nextL').hidden=true;
  $('code').oninput=e=>drafts[id]=e.target.value;
