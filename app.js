@@ -18,7 +18,7 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s){prog=s.prog||{};history=
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({prog,history}))}catch(e){}};
 const stats=list=>{const done=list.filter(q=>q.id in prog),right=done.filter(q=>prog[q.id]);return{n:list.length,done:done.length,right:right.length}};
 
-const VIEWS={home:'Home',plan:'Study plan',labs:'Lab',code:'Code drills',practice:'Practice',cards:'Flashcards',scen:'Scenarios',traps:'Exam traps',sheet:'Cheat sheet',mock:'Mock exam',progress:'Progress',official:'Official questions'};
+const VIEWS={home:'Home',plan:'Study plan',labs:'Lab',code:'Code drills',practice:'Practice',cards:'Flashcards',scen:'Scenarios',traps:'Exam traps',sheet:'Cheat sheet',tests:'Section tests',mock:'Mock exam',progress:'Progress',official:'Official questions'};
 let view='home',timer=null,exam=null,menuOpen=window.innerWidth>760;
 function menu(){$('page').classList.toggle('closed',!menuOpen);$('mtog').setAttribute('aria-expanded',menuOpen)}
 $('mtog').onclick=()=>{menuOpen=!menuOpen;menu()};
@@ -26,7 +26,7 @@ function go(v){stopLesson();view=v;clearInterval(timer);document.body.classList.
  $('nav').innerHTML=Object.entries(VIEWS).map(([k,n])=>`<button data-v="${k}" class="${k===v?'on':''}">${n}</button>`).join('');
  $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(window.innerWidth<=760)menuOpen=false;go(b.dataset.v)});
  document.body.classList.toggle('side',v!=='home'&&v!=='learn');menu();
- ({home,learn,plan,practice,scen,mock,traps,cards,sheet,progress,labs,code,official})[v]();window.scrollTo(0,0)}
+ ({home,learn,plan,practice,scen,tests,mock,traps,cards,sheet,progress,labs,code,official})[v]();window.scrollTo(0,0)}
 const html=h=>$('app').innerHTML=h;
 
 let openGroup=null;
@@ -90,7 +90,7 @@ function topic(i,tab='concept'){
  document.body.classList.add('lesson');
  html(`<div class="topbar"><button id="homeB">‹ Go to Home</button></div>
  <div class="shell ${tocOpen?'':'closed'}"><aside><div class="tochead"><b>Contents</b><button id="tog" aria-label="Show or hide contents" aria-expanded="${tocOpen}">☰</button></div><p id="allT" class="mute"></p>
- <ol><li class="grp">${esc(s.g)}</li>${same.map(n=>`<li class="${n===i?'cur':''}"><button data-t="${n}" class="${n===i?'on':''}" aria-expanded="${n===i}"><i>✓</i><span>${num(n)}: ${esc(SKILLS[n].t)}</span><small class="pc"></small><em>${n===i?'▾':'▸'}</em></button>${n===i?`<ul class="subs">${Object.entries(subs).map(([k,v])=>`<li><button data-sub="${k}">${v} <b></b></button></li>`).join('')}</ul>`:''}</li>`).join('')}</ol></aside>
+ <ol><li class="grp">${esc(s.g)}</li>${same.map(n=>`<li class="${n===i?'cur':''}"><button data-t="${n}" class="${n===i?'on':''}" aria-expanded="${n===i}"><i>✓</i><span>${num(n)}: ${esc(SKILLS[n].t)}</span><small class="pc"></small><em>${n===i?'▾':'▸'}</em></button>${n===i?`<ul class="subs">${Object.entries(subs).map(([k,v])=>`<li><button data-sub="${k}">${v} <b></b></button></li>`).join('')}</ul>`:''}</li>`).join('')}<li><button id="secB"><i class="${secBest(gi)>=SEC_PASS?'done':''}">✓</i><span>${esc(s.g)}: mock test</span><small></small><em>▸</em></button></li></ol></aside>
  <article><h2 class="title">${num(i)} ${esc(s.t)}</h2>
  <p class="mute"></p><div class="meter meterT"><i></i></div>
  <h3 id="subTitle" class="subtitle"></h3>
@@ -126,16 +126,17 @@ function topic(i,tab='concept'){
   $('app').querySelectorAll('[data-read]').forEach(b=>b.hidden=b.dataset.read!==t);
   $('app').querySelectorAll('[data-sub]').forEach(b=>{const on=b.dataset.sub===t;b.classList.toggle('sel',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('subTitle').textContent=subs[t];
-  $('prevT').disabled=i===ORDER[0]&&!k;$('nextT').hidden=!nx&&i===ORDER[ORDER.length-1];$('nextT').textContent=nx?`Next: ${subs[nx]} →`:'Next topic →'};
+  $('prevT').disabled=i===ORDER[0]&&!k;$('nextT').textContent=nx?`Next: ${subs[nx]} →`:i===same[same.length-1]?'Section mock test →':'Next topic →'};
  $('app').querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{if(window.innerWidth<=760&&tocOpen)$('tog').click();show(b.dataset.sub);window.scrollTo(0,0)});
  $('prevT').onclick=()=>{const k=order.indexOf(tab);if(k)show(order[k-1]);else topic(ORDER[ORDER.indexOf(i)-1],'quiz');window.scrollTo(0,0)};
  $('app').querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>{const key='read-'+i+'-'+b.dataset.read;if(prog[key])delete prog[key];else prog[key]=1;save();marks(i)});
  $('nextT').onclick=()=>{const k=order.indexOf(tab);
   // moving on from the concept or video ticks it
   if(tab==='concept'||tab==='video'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
-  if(order[k+1])show(order[k+1]);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
+  if(order[k+1])show(order[k+1]);else if(i===same[same.length-1])return sectionTest(gi);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
  lesson(i,$('videoBox'));if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
+ $('secB').onclick=()=>sectionTest(gi);
  $('homeB').onclick=()=>go('home');
 }
 
@@ -169,6 +170,52 @@ function run(list){
   if($('next'))$('next').onclick=()=>{if(++k<items.length){shown=false;draw()}else{html(`<div class="card"><h2>${score} of ${items.length} correct</h2><button class="p" id="again">Choose another set</button></div>`);$('again').onclick=()=>go('practice')}};
  }
  draw();
+}
+
+// a mock test for each main section, to revise it once its topics are studied
+const SEC_PASS=80,SEC_SIZE=25;
+const secTopics=gi=>ORDER.filter(i=>SKILLS[i].g===GROUPS[gi]);
+const secBest=gi=>prog['sec-'+gi];
+function tests(){
+ html(`<div class="card"><h2 style="margin-top:0">Section tests</h2><p>Take one after you finish a section. Up to ${SEC_SIZE} questions drawn from all its topics. Answers show after you submit. Aim for ${SEC_PASS}% or more.</p></div>
+ ${GROUPS.map((g,gi)=>{const t=secTopics(gi),b=secBest(gi);return`<div class="card"><h3 style="margin-top:0">${b>=SEC_PASS?'✓ ':''}${gi+1}. ${esc(g)}</h3><p class="mute">${t.filter(topicDone).length} of ${t.length} topics ticked · ${b===undefined?'Test not taken yet':`Best score ${b}%`}</p><button class="p" data-sec="${gi}">${b===undefined?'Start test':'Take it again'}</button></div>`}).join('')}`);
+ $('app').querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>sectionTest(+b.dataset.sec));
+}
+// take one question from each topic in turn, preferring ones not seen or missed
+function secPick(gi){
+ const piles=secTopics(gi).map(i=>pick(ALL.filter(q=>q.s===i),SEC_SIZE)),out=[];
+ while(out.length<SEC_SIZE&&piles.some(p=>p.length))piles.forEach(p=>{if(p.length&&out.length<SEC_SIZE)out.push(p.shift())});
+ return shuffle(out);
+}
+function sectionTest(gi){
+ go('tests');
+ const items=prep(secPick(gi));let shown=false,armed=false;
+ html(`<div class="card"><h2 style="margin-top:0">${esc(GROUPS[gi])}: mock test</h2><p class="mute">${items.length} questions · no time limit · answers show after you submit</p></div>
+ <div id="secTop"></div>${items.map((_,k)=>`<div class="card" id="s${k}"></div>`).join('')}<div class="card" id="secFoot"></div>`);
+ const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
+ function draw(k){const it=items[k],el=$('s'+k);
+  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct.':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e)}</p>`:''}`;
+  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);armed=false;draw(k);foot();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+ }
+ function foot(){
+  if(shown){$('secFoot').innerHTML='<div class="row"><button class="p" id="secAgain">Take a new test</button><button id="secAll">All section tests</button>'+(gi+1<GROUPS.length?'<button id="secNext">Next section →</button>':'<button id="secNext">Full mock exam →</button>')+'</div>';
+   $('secAgain').onclick=()=>sectionTest(gi);$('secAll').onclick=()=>go('tests');
+   $('secNext').onclick=()=>gi+1<GROUPS.length?topic(secTopics(gi+1)[0]):go('mock');return}
+  $('secFoot').innerHTML=`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" id="secSubmit">${armed?`Submit anyway (${items.length-answered()} not finished)`:'Submit test'}</button>`;
+  $('secSubmit').onclick=submit;
+ }
+ function submit(){
+  if(answered()<items.length&&!armed){armed=true;return foot()}
+  shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);
+  const right=items.filter(isRight).length,pct=Math.round(100*right/items.length);
+  prog['sec-'+gi]=Math.max(pct,secBest(gi)||0);save();
+  const weak=secTopics(gi).map(i=>{const l=items.filter(t=>t.q.s===i);return{i,n:l.length,r:l.filter(isRight).length}}).filter(x=>x.n&&x.r/x.n<SEC_PASS/100);
+  $('secTop').innerHTML=`<div class="card" role="status"><h2 style="margin-top:0">${pct}% (${right} of ${items.length})</h2><p class="${pct>=SEC_PASS?'good':'bad'}">${pct>=SEC_PASS?'✓ Passed. You are ready to move on.':`Not yet ${SEC_PASS}%. Revise the topics below, then try again.`}</p>
+   ${weak.length?`<p><b>Revise these</b></p>${weak.map(x=>`<p><button data-t="${x.i}" style="text-align:left">${esc(SKILLS[x.i].t)}</button> <span class="mute">${x.r} of ${x.n} right</span></p>`).join('')}`:''}</div>`;
+  $('secTop').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>topic(+b.dataset.t));
+  items.forEach((_,k)=>draw(k));foot();$('secTop').scrollIntoView();
+ }
+ items.forEach((_,k)=>draw(k));foot();window.scrollTo(0,0);
 }
 
 const MOCK=[[0,17],[1,31],[2,17]];
