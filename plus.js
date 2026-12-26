@@ -106,10 +106,11 @@ function progress(){
  <div class="card"><h3 style="margin-top:0">Missed questions (${missed.length})</h3><button class="p" id="fix" ${missed.length?'':'disabled'}>Practise them</button></div>
  <div class="card"><h3 style="margin-top:0">Topics, weakest first</h3>${topics.length?topics.map(x=>bar(x.s.t,x.l)).join(''):'<p>Answer some questions and your topics will show here.</p>'}</div>
  <div class="card"><h3 style="margin-top:0">Mock exams</h3>${history.length?history.slice().reverse().map(h=>`<p>${esc(h.date)}: <b>${h.pct}%</b> (${h.right}/${h.n})</p>`).join(''):'<p>No mock exam yet.</p>'}</div>
+ ${syncCard()}
  ${installCard()}
  <div class="card"><h3 style="margin-top:0">Back up your progress</h3><p class="mute">Progress is saved automatically in this browser. To move it to another browser or device, save a backup here and load it there.</p>
  <div class="row"><button class="p" id="bsave">Save backup file</button><label for="bfile">Load backup file</label><input type="file" id="bfile" accept=".json,application/json"></div><p id="bmsg" role="status"></p></div>`);
  $('app').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>topic(+b.dataset.go));
- paintInstall();$('bsave').onclick=saveBackup;$('bfile').onchange=e=>e.target.files[0]&&loadBackup(e.target.files[0]);
+ paintInstall();paintSync();$('bsave').onclick=saveBackup;$('bfile').onchange=e=>e.target.files[0]&&loadBackup(e.target.files[0]);
  $('fix').onclick=()=>run(shuffle(missed).slice(0,25));
 }
