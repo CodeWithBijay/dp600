@@ -1,5 +1,7 @@
-// Share progress between devices with one private code. Browser storage stays the main copy.
-const SYNC_CODE='dp600.code',SYNC_BASE='dp600.base';
+// A 6-digit PIN opens your synced progress. Browser storage stays the main copy.
+const SYNC_BASE='dp600.base';
+// the sign-in lasts until the site or app is closed
+const pass=v=>{try{if(v===undefined)return sessionStorage.getItem('dp600.token')||'';v?sessionStorage.setItem('dp600.token',v):sessionStorage.removeItem('dp600.token')}catch(e){}return''};
 let syncBusy=false,syncNote='';
 const getItem=(k,d='')=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
 const readJson=(k,d)=>{try{return JSON.parse(getItem(k))||d}catch(e){return d}};
@@ -36,16 +38,16 @@ const sameFlat=(a,b)=>{const k=Object.keys(a);return k.length===Object.keys(b).l
 const syncPost=body=>fetch('api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 
 async function sync(){
- const code=getItem(SYNC_CODE);if(!code||syncBusy)return;syncBusy=true;
+ const token=pass();if(!token||syncBusy)return;syncBusy=true;
  try{
-  let r=await syncPost({code});
+  let r=await syncPost({action:'sync',token});
   if(!r.ok)throw r.status;
   let remote=await r.json();
   for(let tries=0;tries<3;tries++){
-   if(getItem(SYNC_CODE)!==code)return;
+   if(pass()!==token)return;
    const before=flatten(),merged=mergeFlat(readJson(SYNC_BASE,{}),before,remote.data);
    if(!sameFlat(merged,remote.data)||!remote.version){
-    r=await syncPost({code,data:merged,version:remote.version});
+    r=await syncPost({action:'sync',token,data:merged,version:remote.version});
     if(r.status===409){remote=await r.json();continue}
     if(!r.ok)throw r.status;
    }
@@ -58,36 +60,59 @@ async function sync(){
   }
  }catch(e){
   syncNote=e===503?'Sync is not switched on yet. Your progress is still saved in this browser.'
-   :e===403?'No room for another sync code.':'Could not sync just now. Your progress is safe here and will sync later.';
+   :e===401?(pass(''),'Please enter your PIN again.'):'Could not sync just now. Your progress is safe here and will sync later.';
  }finally{syncBusy=false;const m=document.getElementById('syncMsg');if(m)m.textContent=syncNote}
 }
 
-const newSyncCode=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
-const dashed=c=>c.match(/.{1,4}/g).join('-');
 // the Claude preview cannot reach the server
-const syncCard=()=>/claude/.test(location.hostname)?'':`<div class="card"><h3 style="margin-top:0">Sync between devices</h3><div id="syncBox"></div></div>`;
+const preview=/claude/.test(location.hostname);
+const syncCard=()=>preview?'':`<div class="card"><h3 style="margin-top:0">PIN and sync</h3><div id="syncBox"></div></div>`;
 function paintSync(){
  const box=document.getElementById('syncBox');if(!box)return;
- const code=getItem(SYNC_CODE);
- box.innerHTML=code?`<p>Your sync code. Type it on your other device. Keep it private.</p><p><code>${dashed(code)}</code></p>
-   <div class="row"><button class="p" id="syncNow">Sync now</button><button id="syncCopy">Copy code</button><button id="syncOff">Stop syncing here</button></div>`
-  :`<p class="mute">Keep the same progress on your phone and laptop. Create a code on one device, then enter it on the other.</p>
-   <div class="row"><button class="p" id="syncNew">Create a sync code</button></div>
-   <p><label for="syncIn">Already have a code?</label></p><div class="row"><input id="syncIn" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="syncUse">Use this code</button></div>`;
- box.insertAdjacentHTML('beforeend',`<p id="syncMsg" role="status">${syncNote}</p>`);
+ box.innerHTML=(pass()?`<p>You are signed in. Your progress syncs to your other devices.</p><div class="row"><button class="p" id="syncNow">Sync now</button><button id="syncLock">Lock</button></div>`
+  :`<p class="mute">Enter your 6-digit PIN to open your synced progress.</p><div class="row"><button class="p" id="syncOpen">Enter PIN</button></div>`)+`<p id="syncMsg" role="status">${syncNote}</p>`;
  const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn};
- const start=c=>{keep(SYNC_BASE,{});try{localStorage.setItem(SYNC_CODE,c)}catch(e){}syncNote='Syncing…';paintSync();sync()};
- on('syncNew',()=>start(newSyncCode()));
- on('syncUse',()=>{const c=document.getElementById('syncIn').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(!/^[A-Z2-9]{24}$/.test(c)){document.getElementById('syncMsg').textContent='A sync code has 24 letters and numbers.';return}start(c)});
  on('syncNow',()=>{document.getElementById('syncMsg').textContent='Syncing…';sync()});
- on('syncCopy',()=>navigator.clipboard?.writeText(dashed(code)).then(()=>document.getElementById('syncMsg').textContent='Copied.'));
- on('syncOff',()=>{try{localStorage.removeItem(SYNC_CODE);localStorage.removeItem(SYNC_BASE)}catch(e){}syncNote='';paintSync()});
+ on('syncLock',()=>{pass('');syncNote='';paintSync();askPin()});
+ on('syncOpen',()=>askPin());
 }
-if(!/claude/.test(location.hostname)){
- addEventListener('load',sync);
+function openDashboard(){go('home');document.querySelector('[aria-label="Your dashboard"]')?.scrollIntoView()}
+async function askPin(){
+ if(preview||document.getElementById('lock'))return;
+ let set;
+ try{const r=await syncPost({action:'status'});if(!r.ok)throw r.status;set=(await r.json()).set}
+ catch(e){syncNote=e===503?'PIN sign-in is not switched on yet.':'Could not reach the server. Try again when you are online.';const m=document.getElementById('syncMsg');if(m)m.textContent=syncNote;return}
+ const d=document.createElement('dialog');d.id='lock';d.setAttribute('aria-labelledby','lockH');
+ const field=(id,label)=>`<label for="${id}">${label}</label><input id="${id}" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="off" required>`;
+ d.innerHTML=`<form><h2 id="lockH">${set?'Enter your PIN':'Create your 6-digit PIN'}</h2><p class="mute">${set?'It opens your dashboard and progress.':'Only you should do this. Remember it: it opens your progress on every device.'}</p>
+  ${field('pin1',set?'6-digit PIN':'New PIN')}${set?'':field('pin2','Type it again')}<p id="pinMsg" role="status"></p>
+  <button class="p">${set?'Unlock':'Create PIN'}</button><button type="button" id="pinSkip">Practise without signing in</button></form>`;
+ document.body.append(d);d.showModal();
+ const say=t=>d.querySelector('#pinMsg').textContent=t,close=()=>{d.close();d.remove()};
+ d.addEventListener('cancel',e=>e.preventDefault());
+ d.querySelector('#pinSkip').onclick=()=>{try{sessionStorage.setItem('dp600.skip','1')}catch(e){}close()};
+ d.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();
+  const pin=d.querySelector('#pin1').value;
+  if(!/^\d{6}$/.test(pin))return say('Use exactly 6 digits.');
+  if(!set&&pin!==d.querySelector('#pin2').value)return say('The two PINs do not match.');
+  say('Checking…');
+  try{
+   const r=await syncPost({action:set?'unlock':'create',pin}),j=await r.json();
+   if(r.ok){pass(j.token);if(!pass())return say('This browser is blocking storage, so sign-in cannot be kept.');close();openDashboard();await sync();openDashboard();return}
+   d.querySelectorAll('input').forEach(x=>x.value='');d.querySelector('#pin1').focus();
+   say(j.error==='wrong'?(j.left?`Wrong PIN. ${j.left} tries left before a pause.`:'Wrong PIN. Sign-in is now paused for a while.')
+    :j.error==='locked'?'Too many wrong tries. Wait 15 to 60 minutes.'
+    :j.error==='weak'?'Too easy to guess. Avoid repeats and runs like 123456.'
+    :j.error==='exists'?'A PIN already exists. Reload the page and enter it.':'Something went wrong. Try again.');
+  }catch(x){say('Could not reach the server.')}
+ };
+}
+if(!preview){
+ addEventListener('load',()=>{let skip;try{skip=sessionStorage.getItem('dp600.skip')}catch(e){}
+  if(pass())sync();else if(!skip)askPin()});
  addEventListener('online',sync);
  document.addEventListener('visibilitychange',sync);
  // send new answers up shortly after they happen
- setInterval(()=>{if(getItem(SYNC_CODE)&&!sameFlat(flatten(),readJson(SYNC_BASE,{})))sync()},15000);
+ setInterval(()=>{if(pass()&&!sameFlat(flatten(),readJson(SYNC_BASE,{})))sync()},15000);
 }

@@ -1,6 +1,6 @@
 const VOICE_CACHE='dp600-voice-am1';
 // keeps a copy of the site so it opens without internet
-const CACHE='dp600-v4';
+const CACHE='dp600-v5';
 const SQL='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js';
 const FILES=["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data1.js", "data2.js", "data3.js", "why1.js", "why2.js", "art.js", "data4.js", "data5.js", "data6.js", "data7.js", "data8.js", "bank.js", "keys.js", "examples.js", "voice.js", "flow.js", "lesson.js", "begin.js", "guide.js", "labs.js", "road.js", "more.js", "extra.js", "plus.js", "app.js", "pwa.js", "sync.js"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(async c=>{await c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})));await c.add(SQL).catch(()=>{})}).then(()=>self.skipWaiting())));
