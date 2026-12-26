@@ -202,6 +202,9 @@ body.side #page.closed{grid-template-columns:64px minmax(0,1fr)}#page.closed #me
 #lock{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(360px,92vw);padding:22px}
 #lock::backdrop{background:#04101df2}#lock h2{margin:0 0 6px}#lock label{display:block;margin:12px 0 4px}
 #lock input{width:100%;font-size:1.6rem;letter-spacing:.5em;text-align:center}#lock form>button{display:block;width:100%;margin-top:10px}
+#instTop{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;box-shadow:0 4px 14px #0008}
+#instTop[hidden]{display:none}body.canInstall{padding-bottom:64px}
+#instHelp{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw);padding:22px}#instHelp::backdrop{background:#04101dcc}#instHelp h2{margin:0 0 8px}#instHelp form{margin-top:12px}
 </style>
 </head>
 <body>
