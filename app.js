@@ -53,12 +53,12 @@ function extras(){
 const pick=(list,n)=>shuffle(list).sort((a,b)=>rank(a)-rank(b)).slice(0,n);
 const rank=q=>!(q.id in prog)?0:prog[q.id]?2:1;
 
-// a topic has parts (concept, video, lab, quiz); each is 0 to 1, and the topic percent is their average
+// a topic has parts (concept, lab, quiz); each is 0 to 1, and the topic percent is their average
 const partDone=(i,k)=>k==='quiz'?prog['pass-'+i]?1:0
  :k==='lab'?TOPIC_LABS[i].filter(x=>prog['lab-'+x]).length/TOPIC_LABS[i].length:prog['read-'+i+'-'+k]?1:0;
 // quizzes already fully correct before this rule still count
 if(!prog.passRule){SKILLS.forEach((s,i)=>{if(s.qs.every((_,j)=>prog[i+'.'+j]===1))prog['pass-'+i]=1});prog.passRule=1;save()}
-const partsOf=i=>['concept','video',...(TOPIC_LABS[i]?['lab']:[]),'quiz'];
+const partsOf=i=>['concept',...(TOPIC_LABS[i]?['lab']:[]),'quiz'];
 const topicPct=i=>Math.floor(100*partsOf(i).reduce((a,k)=>a+partDone(i,k),0)/partsOf(i).length);
 const topicDone=i=>topicPct(i)===100;
 const allPct=()=>Math.floor(SKILLS.reduce((a,_,i)=>a+topicPct(i),0)/SKILLS.length);
@@ -68,7 +68,7 @@ function marks(i){
  const set=(q,f)=>$('app').querySelectorAll(q).forEach(f);
  set('[data-t]',b=>{const n=+b.dataset.t;b.querySelector('i').classList.toggle('done',topicDone(n));b.querySelector('small').textContent=topicPct(n)+'%'});
  set('[data-sub]',b=>{const done=partDone(i,b.dataset.sub)===1;b.classList.toggle('done',done);b.querySelector('b').textContent=done?'✓':''});
- set('[data-read]',b=>{const done=partDone(i,b.dataset.read)===1;b.classList.toggle('p',!done);b.setAttribute('aria-pressed',done);b.textContent=done?'✓ Done (press to untick)':b.dataset.read==='concept'?'Mark concept as read':'Mark video as watched'});
+ set('[data-read]',b=>{const done=partDone(i,b.dataset.read)===1;b.classList.toggle('p',!done);b.setAttribute('aria-pressed',done);b.textContent=done?'✓ Done (press to untick)':'Mark concept as read'});
  set('.meterT',m=>{m.querySelector('i').style.width=topicPct(i)+'%';m.previousElementSibling.textContent=`This topic: ${topicPct(i)}% complete${topicDone(i)?' ✓':''}`});
  set('#allT',m=>m.textContent=`All topics: ${allPct()}% · ${topicsDone()} of ${SKILLS.length} ticked`);
 }
@@ -83,7 +83,7 @@ function topic(i,tab='concept'){
  const s=SKILLS[i],items=prep(ALL.filter(q=>q.s===i&&!q.x)),gi=GROUPS.indexOf(s.g);
  const same=SKILLS.map((x,n)=>n).filter(n=>SKILLS[n].g===s.g);
  const num=n=>`${gi+1}.${same.indexOf(n)+1}`;
- const subs={concept:'📘 Concept',video:'🎬 Video lesson',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},extra=ALL.filter(q=>q.s===i&&q.x);
+ const subs={concept:'📘 Concept',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},extra=ALL.filter(q=>q.s===i&&q.x);
  if(extra.length)subs.more=`➕ More practice (${extra.length})`;
  const deck=[['s'+i,s.card[0],s.card[1]],...FC.filter(c=>FC_TOPIC[c[0]]===i)];
  subs.cards=`🃏 Flashcards (${deck.length})`;
@@ -101,12 +101,11 @@ function topic(i,tab='concept'){
  <p class="mute"></p><div class="meter meterT"><i></i></div>
  <h3 id="subTitle" class="subtitle"></h3>
  <div id="pane-concept"><div id="guideBox"></div>${trapsFor(i)}</div>
- <div id="pane-video"><div id="videoBox"></div></div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div></div>
  ${extra.length?'<div id="pane-more"></div>':''}
  <div id="pane-cards"></div>${drills.length?'<div id="pane-code"></div>':''}${subs.scen?'<div id="pane-scen"></div>':''}
- <div class="row"><button id="prevT">← Previous</button><button data-read="concept"></button><button data-read="video"></button><button class="p" id="nextT"></button></div></article></div>`);
+ <div class="row"><button id="prevT">← Previous</button><button data-read="concept"></button><button class="p" id="nextT"></button></div></article></div>`);
  // answer everything first; one button at the end checks the whole quiz
  let shown=false,armed=false;
  function draw(k){const it=items[k],el=$('q'+k);
@@ -139,14 +138,14 @@ function topic(i,tab='concept'){
  $('prevT').onclick=()=>{const k=order.indexOf(tab);if(k)show(order[k-1]);else topic(ORDER[ORDER.indexOf(i)-1],'quiz');window.scrollTo(0,0)};
  $('app').querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>{const key='read-'+i+'-'+b.dataset.read;if(prog[key])delete prog[key];else prog[key]=1;save();marks(i)});
  $('nextT').onclick=()=>{const k=order.indexOf(tab);
-  // moving on from the concept or video ticks it
-  if(tab==='concept'||tab==='video'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
+  // moving on from the concept ticks it
+  if(tab==='concept'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
   if(order[k+1])show(order[k+1]);else if(i===same[same.length-1])return sectionTest(gi);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
  if(extra.length)morePractice(extra,$('pane-more'),()=>marks(i));
  topicCards(deck,$('pane-cards'));if(drills.length)codeInto($('pane-code'),drills);
 if(subs.scen)scenInto($('pane-scen'),cases,steps);
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
- lesson(i,$('videoBox'));if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
+ if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
  $('secB').onclick=()=>sectionTest(gi);
  $('homeB').onclick=()=>go('home');
 }
