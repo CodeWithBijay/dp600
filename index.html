@@ -206,6 +206,7 @@ body.side #page.closed{grid-template-columns:64px minmax(0,1fr)}#page.closed #me
 #instTop{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;box-shadow:0 4px 14px #0008}
 #instTop[hidden]{display:none}body.canInstall{padding-bottom:64px}
 #instHelp{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw);padding:22px}#instHelp::backdrop{background:#04101dcc}#instHelp h2{margin:0 0 8px}#instHelp form{margin-top:12px}
+body.side #page,body.side #page.closed{display:block}body.side #menu{border-right:0;border-bottom:1px solid var(--line);padding:10px 14px}
 </style>
 </head>
 <body>
@@ -213,7 +214,7 @@ body.side #page.closed{grid-template-columns:64px minmax(0,1fr)}#page.closed #me
 <h1><img src="icon-192.png?v=2" alt="" width="40" height="40" style="vertical-align:-10px;border-radius:10px;margin-right:10px">DP-600 Practice Lab</h1>
 <p class="mute">Fabric Analytics Engineer. Follows Microsoft’s skills outline dated October 19, 2026. Unofficial practice questions, not real exam items.</p>
 </header>
-<div id="page"><aside id="menu"><div class="tochead"><b>Contents</b><button id="mtog" aria-label="Show or hide contents">☰</button></div><nav id="nav" aria-label="Contents"></nav></aside><main id="app">Loading…</main></div>
+<div id="page"><div id="menu"><button id="homeBar">‹ Go to Home</button></div><main id="app">Loading…</main></div>
 <script src="data1.js"></script>
 <script src="data2.js"></script>
 <script src="data3.js"></script>
