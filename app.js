@@ -239,10 +239,18 @@ function secPick(gi){
  return shuffle(out);
 }
 function sectionTest(gi){
- go('tests');
+ // the test opens inside the topic page, beside Contents, like Concept and Flashcards
+ const mine=secTopics(gi),open=$('app').querySelector('.shell [data-t].on, .shell [data-t][data-here]');
+ let cur=open?+open.dataset.t:-1;
+ if(!mine.includes(cur)){cur=mine[mine.length-1];topic(cur)}
+ stopLesson();
+ const art=$('app').querySelector('.shell article'),row=$('app').querySelector(`[data-t="${cur}"]`);
+ row.classList.remove('on');row.dataset.here=1;$('secB').classList.add('on');
+ $('app').querySelectorAll('[data-sub]').forEach(b=>{b.classList.remove('sel');b.removeAttribute('aria-current');b.onclick=()=>{topic(cur,b.dataset.sub);window.scrollTo(0,0)}});
+ if(window.innerWidth<=760&&tocOpen)$('tog').click();
  const items=prep(secPick(gi));let shown=false,armed=false;
- html(`<div class="card"><h2 style="margin-top:0">${esc(GROUPS[gi])}: mock test</h2><p class="mute">${items.length} questions · no time limit · answers show after you submit</p></div>
- <div id="secTop"></div>${items.map((_,k)=>`<div class="card" id="s${k}"></div>`).join('')}<div class="card" id="secFoot"></div>`);
+ art.innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(GROUPS[gi])}: mock test</h2><p class="mute">${items.length} questions · no time limit · answers show after you submit</p></div>
+ <div id="secTop"></div>${items.map((_,k)=>`<div class="card" id="s${k}"></div>`).join('')}<div class="card" id="secFoot"></div>`;
  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
  function draw(k){const it=items[k],el=$('s'+k);
   el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct.':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e)}</p>`:''}`;
@@ -259,7 +267,7 @@ function sectionTest(gi){
   if(answered()<items.length&&!armed){armed=true;return foot()}
   shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);
   const right=items.filter(isRight).length,pct=Math.round(100*right/items.length);
-  prog['sec-'+gi]=Math.max(pct,secBest(gi)||0);save();
+  prog['sec-'+gi]=Math.max(pct,secBest(gi)||0);save();$('secB').querySelector('i').classList.toggle('done',secBest(gi)>=SEC_PASS);
   const weak=secTopics(gi).map(i=>{const l=items.filter(t=>t.q.s===i);return{i,n:l.length,r:l.filter(isRight).length}}).filter(x=>x.n&&x.r/x.n<SEC_PASS/100);
   $('secTop').innerHTML=`<div class="card" role="status"><h2 style="margin-top:0">${pct}% (${right} of ${items.length})</h2><p class="${pct>=SEC_PASS?'good':'bad'}">${pct>=SEC_PASS?'✓ Passed. You are ready to move on.':`Not yet ${SEC_PASS}%. Revise the topics below, then try again.`}</p>
    ${weak.length?`<p><b>Revise these</b></p>${weak.map(x=>`<p><button data-t="${x.i}" style="text-align:left">${esc(SKILLS[x.i].t)}</button> <span class="mute">${x.r} of ${x.n} right</span></p>`).join('')}`:''}</div>`;
