@@ -7,7 +7,7 @@ function guide(i,box,done){
   {tag:'Start here',h:'Why does this matter?',body:`<p class="lead">${esc(b.why)}</p><h5>In plain words</h5><p>${esc(b.what)}</p><p class="like"><b>🏠 Everyday example</b>${esc(PLAIN[i])}</p>`},
   {tag:'New words',h:'Learn these words first',body:`<dl class="words">${b.words.map(([w,m])=>`<dt>${esc(w)}</dt><dd>${esc(m)}</dd>`).join('')}</dl>`,
    asks:shuffle(b.words).map(([w,m])=>ask(`Which word means “${m}”?`,w,b.words.map(x=>x[0]).filter(x=>x!==w),'Yes, that is the word.'))},
-  ...(art(s.t)?[{tag:'See it',h:'The picture',body:`${art(s.t)}<p>Start at the beginning of the picture and follow it through.</p>`,wide:1}]:[]),
+  ...(art(s.t)?[{tag:'See it',h:'The picture',body:`${art(s.t)}<p>Watch it light up one part at a time. Tap any part to jump to it.</p>`,wide:1}]:[]),
   ...pts.map((p,n)=>({tag:`Idea ${n+1} of ${pts.length}`,h:p.h,body:`<p>${esc(p.t)}</p>`,
    asks:IQ[i+'.'+n]?[ask(IQ[i+'.'+n][0],IQ[i+'.'+n][1],IQ[i+'.'+n].slice(2,4),IQ[i+'.'+n][4])]:[],tip:p.ex})),
   {tag:'Check yourself',h:s.card[0],body:'<p>Say your answer out loud, then open it.</p>',reveal:s.card[1]},
@@ -25,9 +25,30 @@ function guide(i,box,done){
    box.querySelectorAll('[data-g]').forEach(x=>x.disabled=true);fb.innerHTML=`<span class="good">✓ ${esc(q.win)}</span>`;
    if(a<st.asks.length-1){fb.insertAdjacentHTML('beforeend',' <button class="p" data-more>Next one</button>');fb.querySelector('[data-more]').onclick=()=>{a++;draw()}}});
   const r=box.querySelector('[data-r]');if(r)r.onclick=()=>{box.querySelector('.ans').hidden=false;r.hidden=true};
+  animate(box);
   box.querySelectorAll('[data-s]').forEach(btn=>btn.onclick=()=>{const d=+btn.dataset.s;n=d?n+d:0;a=0;draw();if(n===steps.length-1)done();box.scrollIntoView({block:'start'})});
  }
  draw();
+}
+
+// walk through a picture one part at a time; dots travel along the arrows
+function animate(box){
+ const fig=box.querySelector('figure.art,figure.flow');if(!fig)return;
+ const parts=[...fig.querySelectorAll('.node,.nd,.mini,.step,.funnel')];if(parts.length<2)return;
+ fig.classList.add('anim');
+ fig.insertAdjacentHTML('beforeend','<p class="now" aria-live="polite"></p><div class="ctl"><button data-play></button><button data-again>↺ Replay</button></div>');
+ const now=fig.querySelector('.now'),play=fig.querySelector('[data-play]');let k=0,timer=0;
+ const label=el=>{const b=el.querySelector('b'),d=el.querySelector('small');return b?b.textContent+(d?': '+d.textContent:''):el.textContent.trim()};
+ const paint=()=>{const all=k>=parts.length;
+  parts.forEach((el,j)=>{el.classList.toggle('lit',j===k);el.classList.toggle('later',!all&&j>k)});
+  now.textContent=all?'That is the whole picture.':`${k+1} of ${parts.length} · ${label(parts[k])}`};
+ const stop=()=>{clearInterval(timer);timer=0;fig.classList.remove('run');play.textContent='▶ Play'};
+ const start=()=>{stop();if(k>=parts.length)k=0;fig.classList.add('run');play.textContent='⏸ Pause';paint();
+  timer=setInterval(()=>{if(!fig.isConnected)return stop();k++;paint();if(k>=parts.length)stop()},2200)};
+ play.onclick=()=>timer?stop():start();
+ fig.querySelector('[data-again]').onclick=()=>{k=0;start()};
+ parts.forEach((el,j)=>el.onclick=()=>{stop();k=j;paint()});
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){k=parts.length;paint();stop()}else start();
 }
 
 // one exam-style question for each key idea, keyed topic.idea: [question, right answer, wrong, wrong, why]
