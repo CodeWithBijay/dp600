@@ -53,12 +53,27 @@ function extras(){
 const pick=(list,n)=>shuffle(list).sort((a,b)=>rank(a)-rank(b)).slice(0,n);
 const rank=q=>!(q.id in prog)?0:prog[q.id]?2:1;
 
-// a topic has parts (concept, lab, quiz); each is 0 to 1, and the topic percent is their average
-const partDone=(i,k)=>k==='quiz'?prog['pass-'+i]?1:0
- :k==='lab'?TOPIC_LABS[i].filter(x=>prog['lab-'+x]).length/TOPIC_LABS[i].length:prog['read-'+i+'-'+k]?1:0;
+// everything listed under a topic; each part is 0 to 1 and the topic is 100% only when all of them are
+const contentOf=i=>({extra:ALL.filter(q=>q.s===i&&q.x),deck:[['s'+i,SKILLS[i].card[0],SKILLS[i].card[1]],...FC.filter(c=>FC_TOPIC[c[0]]===i)],
+ cases:[0,1,2].filter(n=>CASE_TOPIC[n]===i),steps:[...ORDERS,...BANK_ORDERS].map((_,n)=>n).filter(n=>ORDER_TOPIC[n]===i),drills:DRILLS.map((_,n)=>n).filter(n=>DRILL_TOPIC[n]===i)});
+const frac=(l,ok)=>l.length?l.filter(ok).length/l.length:1;
+// scenarios count once tried: each case study question, and each ordering exercise
+const scenKeys=(cases,steps)=>[...cases.flatMap(n=>CASES[n][2].map((_,k)=>'scen-c'+n+'_'+k)),...steps.map(n=>'scen-o'+n)];
+function partDone(i,k){
+ if(k==='quiz')return prog['pass-'+i]?1:0;
+ if(k==='concept')return prog['read-'+i+'-concept']?1:0;
+ if(k==='lab')return frac(TOPIC_LABS[i],x=>prog['lab-'+x]);
+ const c=contentOf(i);
+ if(k==='more')return frac(c.extra,q=>q.id in prog);
+ if(k==='cards')return frac(c.deck,x=>prog['card-'+x[0]]);
+ if(k==='scen')return frac(scenKeys(c.cases,c.steps),x=>prog[x]);
+ return frac(c.drills,n=>prog['c'+n]);
+}
+// flashcards already known before this rule still count
+if(!prog.cardRule){try{Object.entries(JSON.parse(localStorage.getItem('dp600.srs'))||{}).forEach(([id,v])=>{if(v[0]>0)prog['card-'+id]=1})}catch(e){}prog.cardRule=1;save()}
 // quizzes already fully correct before this rule still count
 if(!prog.passRule){SKILLS.forEach((s,i)=>{if(s.qs.every((_,j)=>prog[i+'.'+j]===1))prog['pass-'+i]=1});prog.passRule=1;save()}
-const partsOf=i=>['concept',...(TOPIC_LABS[i]?['lab']:[]),'quiz'];
+const partsOf=i=>{const c=contentOf(i);return['concept',...(TOPIC_LABS[i]?['lab']:[]),'quiz',...(c.extra.length?['more']:[]),'cards',...(c.cases.length+c.steps.length?['scen']:[]),...(c.drills.length?['code']:[])]};
 const topicPct=i=>Math.floor(100*partsOf(i).reduce((a,k)=>a+partDone(i,k),0)/partsOf(i).length);
 const topicDone=i=>topicPct(i)===100;
 const allPct=()=>Math.floor(SKILLS.reduce((a,_,i)=>a+topicPct(i),0)/SKILLS.length);
@@ -83,13 +98,10 @@ function topic(i,tab='concept'){
  const s=SKILLS[i],items=prep(ALL.filter(q=>q.s===i&&!q.x)),gi=GROUPS.indexOf(s.g);
  const same=SKILLS.map((x,n)=>n).filter(n=>SKILLS[n].g===s.g);
  const num=n=>`${gi+1}.${same.indexOf(n)+1}`;
- const subs={concept:'📘 Concept',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},extra=ALL.filter(q=>q.s===i&&q.x);
+ const subs={concept:'📘 Concept',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},{extra,deck,cases,steps,drills}=contentOf(i);
  if(extra.length)subs.more=`➕ More practice (${extra.length})`;
- const deck=[['s'+i,s.card[0],s.card[1]],...FC.filter(c=>FC_TOPIC[c[0]]===i)];
  subs.cards=`🃏 Flashcards (${deck.length})`;
- const cases=[0,1,2].filter(n=>CASE_TOPIC[n]===i),steps=[...ORDERS,...BANK_ORDERS].map((_,n)=>n).filter(n=>ORDER_TOPIC[n]===i);
  if(cases.length+steps.length)subs.scen=`🎯 Scenarios (${cases.length+steps.length})`;
- const drills=DRILLS.map((_,n)=>n).filter(n=>DRILL_TOPIC[n]===i);
  if(drills.length)subs.code=`⌨️ Code drills (${drills.length})`;
  const order=Object.keys(subs);
  if(tocOpen===null)tocOpen=window.innerWidth>760;
@@ -142,8 +154,8 @@ function topic(i,tab='concept'){
   if(tab==='concept'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
   if(order[k+1])show(order[k+1]);else if(i===same[same.length-1])return sectionTest(gi);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
  if(extra.length)morePractice(extra,$('pane-more'),()=>marks(i));
- topicCards(deck,$('pane-cards'));if(drills.length)codeInto($('pane-code'),drills);
-if(subs.scen)scenInto($('pane-scen'),cases,steps);
+ topicCards(deck,$('pane-cards'),()=>marks(i));if(drills.length)codeInto($('pane-code'),drills,()=>marks(i));
+if(subs.scen)scenInto($('pane-scen'),cases,steps,()=>marks(i));
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
  if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
  $('secB').onclick=()=>sectionTest(gi);
@@ -175,7 +187,7 @@ const CASE_TOPIC=[14,7,27];
 const DRILL_TOPIC=[20,26,21,17,2,27,27,27,32,32,30,28,33];
 const ORDER_TOPIC=[44,26,7,2,30,33,51,38,12,27,5,46,55,7,5,40,35,27,27,27,41,41,51,53,48,46,5,7,22,13,13,54,52,52,46,46,45,54,47,13,46,13,44,13,47,46,46,46,46,45,2,2,2,27,33,40,32,55,53,30,30,9,47,47,38,7,44,2,27,32,44,6,13,36,3,9,33,5,0,7,38,36];
 const FC_TOPIC={"fc-dfg-001":54,"fc-dfg-002":54,"fc-dfg-003":54,"fc-dfg-004":54,"fc-dfg-005":54,"fc-dfg-006":54,"fc-dfg-007":54,"fc-dfg-008":54,"fc-dfg-009":7,"fc-dfg-010":40,"fc-dfg-011":54,"fc-dfg-012":54,"fc-dxi-001":32,"fc-dxi-002":32,"fc-dxi-003":37,"fc-dxi-004":32,"fc-dxi-005":32,"fc-dxi-006":32,"fc-dxi-007":32,"fc-dxi-008":32,"fc-rdx-001":32,"fc-rdx-002":2,"fc-rdx-003":2,"fc-rdx-004":30,"fc-prt-001":38,"fc-prt-002":39,"fc-prt-003":39,"fc-prt-004":2,"fc-prt-005":2,"fc-prt-006":2,"fc-prt-007":2,"fc-prt-008":41,"fc-prt-009":38,"fc-prt-010":7,"fc-prt-011":7,"fc-prt-012":7,"fc-prt-013":5,"fc-prt-014":32,"fc-prt-015":32,"fc-prt-016":32,"fc-prt-017":32,"fc-prt-018":32,"fc-prt-019":30,"fc-prt-020":33,"fc-prt-021":33,"fc-prt-022":30,"fc-prt-023":31,"fc-prt-024":2,"fc-prt-025":47,"fc-prt-026":13,"fc-prt-027":52,"fc-prt-028":51,"fc-prt-029":48,"fc-prt-030":34,"fc-secd-001":2,"fc-secd-002":2,"fc-secd-003":2,"fc-secd-004":2,"fc-secd-005":2,"fc-secd-006":2,"fc-secd-007":2,"fc-secd-008":2,"fc-secd-009":9,"fc-secd-010":2,"fc-secd-011":0,"fc-secd-012":1,"fc-secd-013":0,"fc-secd-014":2,"fc-secd-015":3,"fc-secd-016":3,"fc-secd-017":3,"fc-secd-018":2,"fc-secd-019":48,"fc-secd-020":3,"fc-dl-001":38,"fc-dl-002":39,"fc-dl-003":38,"fc-dl-004":38,"fc-dl-005":38,"fc-dl-006":38,"fc-dl-007":38,"fc-dl-008":37,"fc-dl-009":39,"fc-dl-010":38,"fc-dl-011":47,"fc-dl-012":38,"fc-dl-013":38,"fc-dl-014":38,"fc-dl-015":38,"fc-dl-016":38,"fc-dl-017":38,"fc-dl-018":35,"fc-fa-001":52,"fc-fa-002":14,"fc-fa-003":52,"fc-fa-004":13,"fc-fa-005":15,"fc-fa-006":16,"fc-fa-007":13,"fc-fa-008":48,"fc-fa-009":51,"fc-fa-010":0,"fc-fa-011":45,"fc-fa-012":54,"fc-fa-013":48,"fc-fa-014":52,"fc-fa-015":14,"fc-fa-016":44,"fc-dp-001":7,"fc-dp-002":7,"fc-dp-003":7,"fc-dp-004":7,"fc-dp-005":5,"fc-dp-006":7,"fc-dp-007":7,"fc-dp-008":5,"fc-dp-009":7,"fc-dp-010":7,"fc-dp-011":7,"fc-dp-012":7,"fc-dp-013":7,"fc-dp-014":7,"fc-dx-001":32,"fc-dx-002":32,"fc-dx-003":32,"fc-dx-004":32,"fc-dx-005":37,"fc-dx-006":32,"fc-dx-007":30,"fc-dx-008":33,"fc-dx-009":32,"fc-dx-010":33,"fc-dx-011":32,"fc-dx-012":32,"fc-dx-013":32,"fc-dx-014":32,"fc-dx-015":32,"fc-dx-016":32,"fc-dx-017":32,"fc-dx-018":32,"fc-kq-001":27,"fc-kq-002":27,"fc-kq-003":27,"fc-kq-004":27,"fc-kq-005":27,"fc-kq-006":27,"fc-kq-007":27,"fc-kq-008":24,"fc-kq-009":27,"fc-kq-010":27,"fc-kq-011":27,"fc-kq-012":27,"fc-kq-013":27,"fc-kq-014":27,"fc-sg-001":2,"fc-sg-002":2,"fc-sg-003":2,"fc-sg-004":2,"fc-sg-005":3,"fc-sg-006":0,"fc-sg-007":9,"fc-sg-008":1,"fc-sg-009":52,"fc-sg-010":0,"fc-sg-011":2,"fc-sg-012":48,"fc-sg-013":4,"fc-sg-014":8,"fc-sm-001":29,"fc-sm-002":29,"fc-sm-003":29,"fc-sm-004":29,"fc-sm-005":32,"fc-sm-006":2,"fc-sm-007":35,"fc-sm-008":40,"fc-sm-009":29,"fc-sm-010":54,"fc-sm-011":35,"fc-sm-012":38,"fc-md-001":30,"fc-md-002":30,"fc-md-003":30,"fc-md-004":32,"fc-md-005":30,"fc-md-006":30,"fc-md-007":33,"fc-md-008":32,"fc-md-009":2,"fc-md-010":36,"fc-md-011":6,"fc-md-012":6,"fc-md-013":35,"fc-md-014":9,"fc-md-015":30,"fc-md-016":18,"fc-tr-001":3,"fc-tr-002":2,"fc-tr-003":2,"fc-tr-004":27,"fc-tr-005":38,"fc-tr-006":7,"fc-tr-007":7,"fc-tr-008":32,"fc-tr-009":24,"fc-tr-010":14,"fc-tr-011":30,"fc-tr-012":40,"fc-tr-013":38,"fc-dp-015":7,"fc-dp-016":7,"fc-dp-017":7,"fc-dp-018":7,"fc-dp-019":7,"fc-dp-020":7,"fc-dp-021":7,"fc-dp-022":7,"fc-dp-023":5,"fc-dp-024":7,"fc-dlt-001":38,"fc-dlt-002":39,"fc-dlt-003":39,"fc-dlt-004":15,"fc-dlt-005":38,"fc-dlt-006":38,"fc-dlt-007":38,"fc-dlt-008":38,"fc-dlt-009":38,"fc-dlt-010":38,"fc-dlt-011":38,"fc-dlt-012":48,"fc-dlt-013":38,"fc-dlt-014":38,"fc-dlt-015":38,"fc-dlt-016":35,"fc-dlt-017":38,"fc-dlt-018":38,"fc-dlt-019":38,"fc-dlt-020":38,"fc-disc-001":38,"fc-disc-002":14,"fc-disc-003":54,"fc-disc-004":14,"fc-disc-005":14,"fc-disc-006":13,"fc-disc-007":46,"fc-disc-008":0,"fc-disc-009":48,"fc-disc-010":2,"fc-disc-011":33,"fc-disc-012":41,"fc-disc-013":38,"fc-disc-014":32,"fc-disc-015":32,"fc-disc-016":32,"fc-disc-017":32,"fc-disc-018":30,"fc-disc-019":2,"fc-disc-020":37,"fc-disc-021":48,"fc-disc-022":51,"fc-disc-023":7,"fc-disc-024":5,"fc-disc-025":0,"fc-disc-026":3,"fc-disc-027":52,"fc-disc-028":2,"fc-disc-029":2,"fc-disc-030":48,"fc-erti-001":12,"fc-erti-002":54,"fc-erti-003":27,"fc-erti-004":15,"fc-erti-005":27,"fc-erti-006":27,"fc-erti-007":15,"fc-erti-008":46,"fc-erti-009":12,"fc-erti-010":15,"fc-erti-011":27,"fc-erti-012":55,"fc-erti-013":15,"fc-erti-014":15,"fc-erti-015":46,"fc-fiq-001":48,"fc-fiq-002":49,"fc-fiq-003":3,"fc-fiq-004":49,"fc-fiq-005":4,"fc-fiq-006":34,"fc-fiq-007":49,"fc-fiq-008":12,"fc-fiq-009":4,"fc-fiq-010":3,"fc-fiq-011":46,"fc-fiq-012":46,"fc-fiq-013":46,"fc-fiq-014":46,"fc-fiq-015":46,"fc-kqt-001":27,"fc-kqt-002":27,"fc-kqt-003":27,"fc-kqt-004":27,"fc-kqt-005":27,"fc-kqt-006":27,"fc-kqt-007":27,"fc-kqt-008":24,"fc-kqt-009":27,"fc-kqt-010":27,"fc-kqt-011":27,"fc-kqt-012":27,"fc-kqt-013":27,"fc-kqt-014":27,"fc-kqt-015":27,"fc-mir-001":13,"fc-mir-002":52,"fc-mir-003":13,"fc-mir-004":13,"fc-mir-005":13,"fc-mir-006":13,"fc-mir-007":13,"fc-mir-008":13,"fc-mir-009":13,"fc-mir-010":13,"fc-mir-011":13,"fc-mir-012":13,"fc-mir-013":52,"fc-mir-014":13,"fc-mir-015":13,"fc-nt-001":34,"fc-nt-002":40,"fc-nt-003":40,"fc-nt-004":39,"fc-nt-005":39,"fc-nt-006":38,"fc-nt-007":7,"fc-nt-008":54,"fc-nt-009":34,"fc-nt-010":40};
-function topicCards(deck,box){
+function topicCards(deck,box,after){
  const srs=load('dp600.srs',{}),today=dayKey();
  const due=c=>!srs[c[0]]?1:srs[c[0]][1]<=today?0:2;
  let queue=[...deck].sort((a,b)=>due(a)-due(b)),back=false,done=0;
@@ -186,7 +198,7 @@ function topicCards(deck,box){
   <div class="row">${back?'<button data-g="0">Again</button><button class="p" data-g="1">Good</button><button data-g="2">Easy</button>':'<span class="mute">Select the card to see the answer.</span>'}</div>`;
   box.querySelector('[data-flip]').onclick=()=>{back=!back;draw();box.querySelector('[data-flip]').focus()};
   box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g,n=g?Math.min(5,(srs[c[0]]?.[0]||0)+g):0,d=new Date();d.setDate(d.getDate()+WAIT[n]);
-   srs[c[0]]=[n,dayKey(d)];keep('dp600.srs',srs);queue.shift();if(g)done++;else queue.push(c);back=false;draw()});
+   srs[c[0]]=[n,dayKey(d)];keep('dp600.srs',srs);queue.shift();if(g){done++;prog['card-'+c[0]]=1}else{queue.push(c);delete prog['card-'+c[0]]}save();if(after)after();back=false;draw()});
  }
  draw();
 }
@@ -310,14 +322,14 @@ function finish(){
 }
 
 // fill-in-the-blank drills for one topic
-function codeInto(box,ids){
+function codeInto(box,ids,after){
  box.innerHTML=`<p>Fill in the blanks, then check. Capitals don’t matter.</p>`+ids.map(i=>{const[lang,task,tpl]=DRILLS[i];let n=0;
   return`<div class="card"><p><b>${lang}</b> · ${esc(task)}</p><pre>${esc(tpl).replace(/___/g,()=>`<input aria-label="Blank ${++n}" data-d="${i}" autocomplete="off" autocapitalize="off" spellcheck="false">`)}</pre>
   <div class="row"><button class="p" data-check="${i}">Check</button><button data-show="${i}">Show answer</button></div><p id="r${i}" role="status"></p></div>`}).join('');
  const inputs=i=>[...box.querySelectorAll(`[data-d="${i}"]`)];
  box.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>{const i=+b.dataset.check,[,,,ans,why]=DRILLS[i];let all=true;
   inputs(i).forEach((el,j)=>{const ok=ans[j].toLowerCase().split('|').includes(el.value.trim().replace(/\s+/g,' ').toLowerCase());all=all&&ok;el.style.borderColor=ok?'var(--ok)':'var(--no)';el.style.borderWidth='2px'});
-  if(all){prog['c'+i]=1;save()}
+  if(all){prog['c'+i]=1;save();if(after)after()}
   $('r'+i).textContent=all?'✓ Correct. '+why:'✗ Check the blanks outlined in red.'});
  box.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=+b.dataset.show,[,,,ans,why]=DRILLS[i];$('r'+i).textContent='Answer: '+ans.map(a=>a.split('|')[0]).join(', ')+'. '+why});
 }

@@ -50,17 +50,18 @@ const ORDERS=[
 ['Building a star schema',['Choose the business process','State the grain','Identify the dimensions','Identify the facts']]];
 
 // case studies and ordering exercises for one topic
-function scenInto(box,caseIds,orderIds){
+function scenInto(box,caseIds,orderIds,after){
+ const tried=key=>{if(!prog[key]){prog[key]=1;save();if(after)after()}};
  box.innerHTML=`${caseIds.map(n=>{const c=CASES[n];return`<details class="card" open><summary><b>${c[0]}</b></summary><p>${c[1]}</p>${c[2].map((q,k)=>`<div id="c${n}_${k}"></div>`).join('')}</details>`}).join('')}
  ${orderIds.length?'<p class="mute">Put in order: select the steps first to last. Some exercises are by mattamundson (dp600-stark-v2), used with permission.</p>':''}${orderIds.map(n=>`<div class="card" id="o${n}"></div>`).join('')}`;
  caseIds.forEach(n=>CASES[n][2].forEach(([t,...o],k)=>{const it=prep([{q:t,n:1,o:o.map(x=>x.split('~')[0]),w:o.map(x=>x.split('~')[1])}])[0];
   const draw=done=>{const el=$(`c${n}_${k}`);el.innerHTML=`<p><b>${k+1}. ${esc(t)}</b></p>${optsHtml(it,done)}`;
-   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(true)})};draw(false)}));
+   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(true);tried('scen-c'+n+'_'+k)})};draw(false)}));
  orderIds.forEach(n=>{const[t,steps,why]=[...ORDERS,...BANK_ORDERS][n];let mix=shuffle(steps.map((s,i)=>i)),got=[];if(mix.every((v,i)=>v===i))mix.reverse();
   const draw=()=>{const el=$('o'+n),full=got.length===steps.length,ok=full&&got.every((v,i)=>v===i);
    el.innerHTML=`<p><b>${md(t)}</b></p>${mix.map(i=>`<button class="opt ${got.includes(i)?'sel':''}" data-p="${i}">${got.includes(i)?got.indexOf(i)+1+'. ':''}${md(steps[i])}</button>`).join('')}
    ${full?`<p role="status"><b>${ok?'Correct!':'Not quite.'}</b></p>${ok?'':`<ol>${steps.map(s=>`<li>${md(s)}</li>`).join('')}</ol>`}${why?`<p>${md(why)}</p>`:''}`:''}<button data-r>Start over</button>`;
-   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const i=+b.dataset.p;if(!got.includes(i)){got.push(i);draw()}});
+   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const i=+b.dataset.p;if(!got.includes(i)){got.push(i);draw();if(got.length===steps.length)tried('scen-o'+n)}});
    el.querySelector('[data-r]').onclick=()=>{got=[];draw()}};draw()});
 }
 
