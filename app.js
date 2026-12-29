@@ -18,7 +18,7 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s){prog=s.prog||{};history=
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({prog,history}))}catch(e){}};
 const stats=list=>{const done=list.filter(q=>q.id in prog),right=done.filter(q=>prog[q.id]);return{n:list.length,done:done.length,right:right.length}};
 
-const VIEWS={home:'Home',plan:'Study plan',labs:'Lab',code:'Code drills',practice:'Practice',cards:'Flashcards',scen:'Scenarios',traps:'Exam traps',sheet:'Cheat sheet',tests:'Section tests',mock:'Mock exam',progress:'Progress',official:'Official questions'};
+const VIEWS={home:'Home',plan:'Study plan',labs:'Lab',code:'Code drills',practice:'Practice',cards:'Flashcards',scen:'Scenarios',sheet:'Cheat sheet',tests:'Section tests',mock:'Mock exam',progress:'Progress',official:'Official questions'};
 let view='home',timer=null,exam=null,menuOpen=window.innerWidth>760;
 function menu(){$('page').classList.toggle('closed',!menuOpen);$('mtog').setAttribute('aria-expanded',menuOpen)}
 $('mtog').onclick=()=>{menuOpen=!menuOpen;menu()};
@@ -96,7 +96,7 @@ function topic(i,tab='concept'){
  <article><h2 class="title">${num(i)} ${esc(s.t)}</h2>
  <p class="mute"></p><div class="meter meterT"><i></i></div>
  <h3 id="subTitle" class="subtitle"></h3>
- <div id="pane-concept"><div id="guideBox"></div></div>
+ <div id="pane-concept"><div id="guideBox"></div>${trapsFor(i)}</div>
  <div id="pane-video"><div id="videoBox"></div></div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div></div>
@@ -159,6 +159,10 @@ function morePractice(list,box,after){
  items.forEach((_,k)=>draw(k));
  box.querySelector('[data-new]').onclick=()=>{morePractice(list,box,after);box.scrollIntoView()};
 }
+
+// the easy-to-mix-up pairs, shown on the concept page of the topics they belong to (numbers are topic positions)
+const TRAP_TOPICS=[[1],[0],[4],[2],[7,5],[14],[13,52],[29],[41],[21],[20,26],[26],[32],[32],[18],[10]];
+const trapsFor=i=>{const l=TRAPS.filter((_,k)=>TRAP_TOPICS[k]?.includes(i));return l.length?`<div class="card"><h3 style="margin-top:0">⚠️ Exam traps</h3>${l.map(([t,a,b])=>`<p><b>${esc(t)}</b><br>${esc(a)}<br>${esc(b)}</p>`).join('')}</div>`:''};
 
 function practice(){
  html(`<div class="card"><p><label for="topic">Topic</label></p><select id="topic" style="max-width:100%"><option value="all">All topics</option>
