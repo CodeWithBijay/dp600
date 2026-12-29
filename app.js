@@ -163,19 +163,45 @@ if(subs.scen)scenInto($('pane-scen'),cases,steps,()=>marks(i));
 }
 
 // extra questions inside a topic, 20 at a time, untried first; they do not change the topic percent
+// More practice: Easy, Medium and Hard sets of up to 10, answered first and checked at the end like the quiz
+const ROMAN=n=>['X','IX','V','IV','I'].reduce((a,r,i)=>{const v=[10,9,5,4,1][i];while(n>=v){a+=r;n-=v}return a},'');
+function practiceSets(list){
+ return[['🟢 Easy',q=>q.h<3],['🟡 Medium',q=>q.h>=3&&q.h<4],['🔴 Hard',q=>q.h>=4]].flatMap(([level,fits])=>{const l=list.filter(fits);
+  return Array.from({length:Math.ceil(l.length/10)},(_,k)=>({level,name:level.slice(level.indexOf(' ')+1)+(k?' '+ROMAN(k+1):''),qs:l.slice(k*10,k*10+10)}))});
+}
 function morePractice(list,box,after){
- const items=prep(pick(list,20).sort((a,b)=>(a.h||0)-(b.h||0))),done=new Set();
- const count=()=>`${list.filter(q=>q.id in prog).length} of ${list.length} tried`;
- box.innerHTML=`<p class="mute" data-count>${count()}</p>`+items.map(()=>'<div class="card"></div>').join('')+`<div class="card"><button class="p" data-new>Show ${Math.min(20,list.length)} more</button></div>`;
- const cards=box.querySelectorAll('.card');
- const draw=k=>{const it=items[k],shown=done.has(k),el=cards[k];
-  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p role="status"><b>${isRight(it)?'Correct!':'Not quite.'}</b></p>`:`<button class="p" data-check ${it.sel.size===it.q.n?'':'disabled'}>Check answer</button>`}`;
-  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(k);el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
-  const c=el.querySelector('[data-check]');
-  if(c)c.onclick=()=>{done.add(k);prog[it.q.id]=isRight(it)?1:0;tick();save();draw(k);box.querySelector('[data-count]').textContent=count();after()};
- };
- items.forEach((_,k)=>draw(k));
- box.querySelector('[data-new]').onclick=()=>{morePractice(list,box,after);box.scrollIntoView()};
+ const sets=practiceSets(list),state=new Map();
+ let cur=Math.max(0,sets.findIndex(s=>s.qs.some(q=>!(q.id in prog))));
+ const mark=s=>s.qs.every(q=>prog[q.id]===1)?' ✓':s.qs.some(q=>q.id in prog)?` · ${s.qs.filter(q=>q.id in prog).length}/${s.qs.length}`:'';
+ function open(){
+  const set=sets[cur];
+  if(!state.has(cur))state.set(cur,{items:prep(set.qs),shown:false,armed:false});
+  const st=state.get(cur),items=st.items;
+  box.innerHTML=`<p class="mute">${list.filter(q=>q.id in prog).length} of ${list.length} tried</p>`
+   +[...new Set(sets.map(s=>s.level))].map(level=>`<div class="row"><b>${level}</b>${sets.map((s,n)=>s.level===level?`<button data-set="${n}" class="${n===cur?'p':''}" aria-pressed="${n===cur}">${s.name}${mark(s)}</button>`:'').join('')}</div>`).join('')
+   +`<h4>${set.name} · ${items.length} question${items.length>1?'s':''}</h4>`+items.map(()=>'<div class="card" data-q></div>').join('')+'<div class="card" data-foot></div>';
+  box.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{cur=+b.dataset.set;open()});
+  const cards=box.querySelectorAll('[data-q]'),foot=box.querySelector('[data-foot]');
+  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
+  function draw(k){const it=items[k],el=cards[k];
+   el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,st.shown)}${st.shown?`<p><b>${isRight(it)?'Correct!':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e||'')}</p>`:''}`;
+   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);st.armed=false;draw(k);end();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+  }
+  function end(){
+   const left=items.length-answered(),right=items.filter(isRight).length;
+   foot.innerHTML=st.shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p><div class="row"><button data-again>Retake this set</button>${cur+1<sets.length?`<button class="p" data-next>Next: ${sets[cur+1].name} →</button>`:''}</div>`
+    :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" data-check ${items.some(it=>it.sel.size)?'':'disabled'}>${st.armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
+   const on=(q,f)=>{const el=foot.querySelector(q);if(el)el.onclick=f};
+   on('[data-again]',()=>{state.delete(cur);open();box.scrollIntoView()});
+   on('[data-next]',()=>{cur++;open();box.scrollIntoView()});
+   on('[data-check]',()=>{
+    if(answered()<items.length&&!st.armed){st.armed=true;end();return}
+    st.shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();after();open();box.scrollIntoView();
+   });
+  }
+  items.forEach((_,k)=>draw(k));end();
+ }
+ open();
 }
 
 // the easy-to-mix-up pairs, shown on the concept page of the topics they belong to (numbers are topic positions)
