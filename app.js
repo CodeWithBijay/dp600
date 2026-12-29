@@ -85,7 +85,9 @@ function topic(i,tab='concept'){
  const s=SKILLS[i],items=prep(ALL.filter(q=>q.s===i&&!q.x)),gi=GROUPS.indexOf(s.g);
  const same=SKILLS.map((x,n)=>n).filter(n=>SKILLS[n].g===s.g);
  const num=n=>`${gi+1}.${same.indexOf(n)+1}`;
- const subs={concept:'📘 Concept',video:'🎬 Video lesson',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},order=Object.keys(subs);
+ const subs={concept:'📘 Concept',video:'🎬 Video lesson',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},extra=ALL.filter(q=>q.s===i&&q.x);
+ if(extra.length)subs.more=`➕ More practice (${extra.length})`;
+ const order=Object.keys(subs);
  if(tocOpen===null)tocOpen=window.innerWidth>760;
  document.body.classList.add('lesson');
  html(`<div class="topbar"><button id="homeB">‹ Go to Home</button></div>
@@ -98,6 +100,7 @@ function topic(i,tab='concept'){
  <div id="pane-video"><div id="videoBox"></div></div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div></div>
+ ${extra.length?'<div id="pane-more"></div>':''}
  <div class="row"><button id="prevT">← Previous</button><button data-read="concept"></button><button data-read="video"></button><button class="p" id="nextT"></button></div></article></div>`);
  // answer everything first; one button at the end checks the whole quiz
  let shown=false,armed=false;
@@ -134,10 +137,27 @@ function topic(i,tab='concept'){
   // moving on from the concept or video ticks it
   if(tab==='concept'||tab==='video'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
   if(order[k+1])show(order[k+1]);else if(i===same[same.length-1])return sectionTest(gi);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
+ if(extra.length)morePractice(extra,$('pane-more'),()=>marks(i));
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
  lesson(i,$('videoBox'));if(TOPIC_LABS[i])topicLab(i,$('pane-lab'));show(tab);marks(i);
  $('secB').onclick=()=>sectionTest(gi);
  $('homeB').onclick=()=>go('home');
+}
+
+// extra questions inside a topic, 20 at a time, untried first; they do not change the topic percent
+function morePractice(list,box,after){
+ const items=prep(pick(list,20).sort((a,b)=>(a.h||0)-(b.h||0))),done=new Set();
+ const count=()=>`${list.filter(q=>q.id in prog).length} of ${list.length} tried`;
+ box.innerHTML=`<p class="mute" data-count>${count()}</p>`+items.map(()=>'<div class="card"></div>').join('')+`<div class="card"><button class="p" data-new>Show ${Math.min(20,list.length)} more</button></div>`;
+ const cards=box.querySelectorAll('.card');
+ const draw=k=>{const it=items[k],shown=done.has(k),el=cards[k];
+  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p role="status"><b>${isRight(it)?'Correct!':'Not quite.'}</b></p>`:`<button class="p" data-check ${it.sel.size===it.q.n?'':'disabled'}>Check answer</button>`}`;
+  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(k);el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+  const c=el.querySelector('[data-check]');
+  if(c)c.onclick=()=>{done.add(k);prog[it.q.id]=isRight(it)?1:0;tick();save();draw(k);box.querySelector('[data-count]').textContent=count();after()};
+ };
+ items.forEach((_,k)=>draw(k));
+ box.querySelector('[data-new]').onclick=()=>{morePractice(list,box,after);box.scrollIntoView()};
 }
 
 function practice(){
