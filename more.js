@@ -17,7 +17,8 @@ function plan(){
  <p class="mute">A day is ticked when every quiz question in its topics was last answered correctly.</p></div>
  <div class="card"><h3 style="margin-top:0">Weak areas</h3>${weak.length?weak.map(x=>`<p>${go2(x.i)} <span class="mute">${x.right} of ${x.done} right</span></p>`).join('')+'<button class="p" id="fix">Practise my weak areas</button>':'<p>Nothing yet. Topics where you miss questions will show here.</p>'}</div>
  ${days.map(([name,t],k)=>{const ok=t.length?t.every(topicDone):k===days.length-1&&bestMock()>=80;return`<details class="card"><summary><b>${ok?'✓ ':''}Day ${k+1}:</b> ${name}${t.length?` (${t.filter(topicDone).length}/${t.length})`:''}</summary>
- ${t.length?`<div class="group"><div class="row">${t.map(go2).join('')}</div></div>`:`<p>${k===days.length-1?'Take the mock exam, then work through the weak areas above. Aim for 80% or more.':'Do the Lab tasks and the case studies under Scenarios.'}</p>`}</details>`}).join('')}`);
+ ${t.length?`<div class="group"><div class="row">${t.map(go2).join('')}</div></div>`:`<p>${k===days.length-1?'Take the mock exam, then work through the weak areas above. Aim for 80% or more.':'Do the Lab tasks and the case studies in their topics.'}</p>`}</details>`}).join('')}`);
+ $('app').insertAdjacentHTML('beforeend',`<div class="card"><h3 style="margin-top:0">Exam strategy sheets</h3><p class="mute">By mattamundson (dp600-stark-v2), used with permission.</p>${[8,22,23].map(n=>refHtml(REF[n])).join('')}</div>`);
  $('exd').onchange=e=>{try{localStorage.setItem('dp600.date',e.target.value)}catch(x){}plan()};
  if($('fix'))$('fix').onclick=()=>run(pick(ALL.filter(q=>weak.some(x=>x.i===q.s)),15));
  wireTopics();
@@ -48,15 +49,14 @@ const ORDERS=[
 ['Setting up row-level security in a semantic model',['Create a role','Add the DAX filter','Test with View as','Publish the model','Add users or groups to the role']],
 ['Building a star schema',['Choose the business process','State the grain','Identify the dimensions','Identify the facts']]];
 
-function scen(){
- html(`<div class="card"><h2 style="margin-top:0">Case studies</h2><p>Read the situation, then answer. These are made up for practice.</p></div>
- ${CASES.map((c,n)=>`<details class="card"><summary><b>${c[0]}</b></summary><p>${c[1]}</p>${c[2].map((q,k)=>`<div id="c${n}_${k}"></div>`).join('')}</details>`).join('')}
- <h2>Put in order</h2><p class="mute">Select the steps first to last.</p>${ORDERS.map((o,n)=>`<div class="card" id="o${n}"></div>`).join('')}
- <details class="card"><summary><b>${BANK_ORDERS.length} more ordering exercises</b></summary><p class="mute">By mattamundson (dp600-stark-v2), used with permission.</p>${BANK_ORDERS.map((o,n)=>`<div class="card" id="o${ORDERS.length+n}"></div>`).join('')}</details>`);
- CASES.forEach((c,n)=>c[2].forEach(([t,...o],k)=>{const it=prep([{q:t,n:1,o:o.map(x=>x.split('~')[0]),w:o.map(x=>x.split('~')[1])}])[0];
+// case studies and ordering exercises for one topic
+function scenInto(box,caseIds,orderIds){
+ box.innerHTML=`${caseIds.map(n=>{const c=CASES[n];return`<details class="card" open><summary><b>${c[0]}</b></summary><p>${c[1]}</p>${c[2].map((q,k)=>`<div id="c${n}_${k}"></div>`).join('')}</details>`}).join('')}
+ ${orderIds.length?'<p class="mute">Put in order: select the steps first to last. Some exercises are by mattamundson (dp600-stark-v2), used with permission.</p>':''}${orderIds.map(n=>`<div class="card" id="o${n}"></div>`).join('')}`;
+ caseIds.forEach(n=>CASES[n][2].forEach(([t,...o],k)=>{const it=prep([{q:t,n:1,o:o.map(x=>x.split('~')[0]),w:o.map(x=>x.split('~')[1])}])[0];
   const draw=done=>{const el=$(`c${n}_${k}`);el.innerHTML=`<p><b>${k+1}. ${esc(t)}</b></p>${optsHtml(it,done)}`;
    el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);draw(true)})};draw(false)}));
- [...ORDERS,...BANK_ORDERS].forEach(([t,steps,why],n)=>{let mix=shuffle(steps.map((s,i)=>i)),got=[];if(mix.every((v,i)=>v===i))mix.reverse();
+ orderIds.forEach(n=>{const[t,steps,why]=[...ORDERS,...BANK_ORDERS][n];let mix=shuffle(steps.map((s,i)=>i)),got=[];if(mix.every((v,i)=>v===i))mix.reverse();
   const draw=()=>{const el=$('o'+n),full=got.length===steps.length,ok=full&&got.every((v,i)=>v===i);
    el.innerHTML=`<p><b>${md(t)}</b></p>${mix.map(i=>`<button class="opt ${got.includes(i)?'sel':''}" data-p="${i}">${got.includes(i)?got.indexOf(i)+1+'. ':''}${md(steps[i])}</button>`).join('')}
    ${full?`<p role="status"><b>${ok?'Correct!':'Not quite.'}</b></p>${ok?'':`<ol>${steps.map(s=>`<li>${md(s)}</li>`).join('')}</ol>`}${why?`<p>${md(why)}</p>`:''}`:''}<button data-r>Start over</button>`;
