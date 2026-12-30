@@ -64,6 +64,7 @@ function partDone(i,k){
  if(k==='concept')return prog['read-'+i+'-concept']?1:0;
  if(k==='lab')return frac(TOPIC_LABS[i],x=>prog['lab-'+x]);
  const c=contentOf(i);
+ if(k.startsWith('set'))return frac(practiceSets(c.extra)[+k.slice(3)].qs,q=>q.id in prog);
  if(k==='more')return frac(c.extra,q=>q.id in prog);
  if(k==='cards')return frac(c.deck,x=>prog['card-'+x[0]]);
  if(k==='scen')return frac(scenKeys(c.cases,c.steps),x=>prog[x]);
@@ -99,7 +100,9 @@ function topic(i,tab='concept'){
  const same=SKILLS.map((x,n)=>n).filter(n=>SKILLS[n].g===s.g);
  const num=n=>`${gi+1}.${same.indexOf(n)+1}`;
  const subs={concept:'📘 Concept',...(TOPIC_LABS[i]?{lab:'🧪 Lab'}:{}),quiz:`📝 Quiz (${items.length})`},{extra,deck,cases,steps,drills}=contentOf(i);
- if(extra.length)subs.more=`➕ More practice (${extra.length})`;
+ // each Easy, Medium or Hard set is its own item in Contents, like Quiz and Lab
+ const sets=practiceSets(extra);
+ sets.forEach((x,n)=>subs['set'+n]=`${x.level.split(' ')[0]} ${x.name} (${x.qs.length})`);
  subs.cards=`🃏 Flashcards (${deck.length})`;
  if(cases.length+steps.length)subs.scen=`🎯 Scenarios (${cases.length+steps.length})`;
  if(drills.length)subs.code=`⌨️ Code drills (${drills.length})`;
@@ -115,7 +118,7 @@ function topic(i,tab='concept'){
  <div id="pane-concept"><div id="guideBox"></div>${trapsFor(i)}</div>
  ${TOPIC_LABS[i]?'<div id="pane-lab"></div>':''}
  <div id="pane-quiz"><div id="quiz"></div></div>
- ${extra.length?'<div id="pane-more"></div>':''}
+ ${sets.map((_,n)=>`<div id="pane-set${n}"></div>`).join('')}
  <div id="pane-cards"></div>${drills.length?'<div id="pane-code"></div>':''}${subs.scen?'<div id="pane-scen"></div>':''}
  <div class="row"><button id="prevT">← Previous</button><button data-read="concept"></button><button class="p" id="nextT"></button></div></article></div>`);
  // answer everything first; one button at the end checks the whole quiz
@@ -153,7 +156,7 @@ function topic(i,tab='concept'){
   // moving on from the concept ticks it
   if(tab==='concept'){prog['read-'+i+'-'+tab]=1;save();marks(i)}
   if(order[k+1])show(order[k+1]);else if(i===same[same.length-1])return sectionTest(gi);else topic(ORDER[ORDER.indexOf(i)+1]);window.scrollTo(0,0)};
- if(extra.length)morePractice(extra,$('pane-more'),()=>marks(i));
+ sets.forEach((x,n)=>practiceSet(x,$('pane-set'+n),()=>marks(i)));
  topicCards(deck,$('pane-cards'),()=>marks(i));if(drills.length)codeInto($('pane-code'),drills,()=>marks(i));
 if(subs.scen)scenInto($('pane-scen'),cases,steps,()=>marks(i));
  guide(i,$('guideBox'),()=>{prog['read-'+i+'-concept']=1;save();marks(i)});
@@ -169,39 +172,30 @@ function practiceSets(list){
  return[['🟢 Easy',q=>q.h<3],['🟡 Medium',q=>q.h>=3&&q.h<4],['🔴 Hard',q=>q.h>=4]].flatMap(([level,fits])=>{const l=list.filter(fits);
   return Array.from({length:Math.ceil(l.length/10)},(_,k)=>({level,name:level.slice(level.indexOf(' ')+1)+(k?' '+ROMAN(k+1):''),qs:l.slice(k*10,k*10+10)}))});
 }
-function morePractice(list,box,after){
- const sets=practiceSets(list),state=new Map();
- let cur=Math.max(0,sets.findIndex(s=>s.qs.some(q=>!(q.id in prog))));
- const mark=s=>s.qs.every(q=>prog[q.id]===1)?' ✓':s.qs.some(q=>q.id in prog)?` · ${s.qs.filter(q=>q.id in prog).length}/${s.qs.length}`:'';
- function open(){
-  const set=sets[cur];
-  if(!state.has(cur))state.set(cur,{items:prep(set.qs),shown:false,armed:false});
-  const st=state.get(cur),items=st.items;
-  box.innerHTML=`<p class="mute">${list.filter(q=>q.id in prog).length} of ${list.length} tried</p>`
-   +[...new Set(sets.map(s=>s.level))].map(level=>`<div class="row"><b>${level}</b>${sets.map((s,n)=>s.level===level?`<button data-set="${n}" class="${n===cur?'p':''}" aria-pressed="${n===cur}">${s.name}${mark(s)}</button>`:'').join('')}</div>`).join('')
-   +`<h4>${set.name} · ${items.length} question${items.length>1?'s':''}</h4>`+items.map(()=>'<div class="card" data-q></div>').join('')+'<div class="card" data-foot></div>';
-  box.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{cur=+b.dataset.set;open()});
-  const cards=box.querySelectorAll('[data-q]'),foot=box.querySelector('[data-foot]');
-  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
-  function draw(k){const it=items[k],el=cards[k];
-   el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,st.shown)}${st.shown?`<p><b>${isRight(it)?'Correct!':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e||'')}</p>`:''}`;
-   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);st.armed=false;draw(k);end();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
-  }
-  function end(){
-   const left=items.length-answered(),right=items.filter(isRight).length;
-   foot.innerHTML=st.shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p><div class="row"><button data-again>Retake this set</button>${cur+1<sets.length?`<button class="p" data-next>Next: ${sets[cur+1].name} →</button>`:''}</div>`
-    :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" data-check ${items.some(it=>it.sel.size)?'':'disabled'}>${st.armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
-   const on=(q,f)=>{const el=foot.querySelector(q);if(el)el.onclick=f};
-   on('[data-again]',()=>{state.delete(cur);open();box.scrollIntoView()});
-   on('[data-next]',()=>{cur++;open();box.scrollIntoView()});
-   on('[data-check]',()=>{
-    if(answered()<items.length&&!st.armed){st.armed=true;end();return}
-    st.shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();after();open();box.scrollIntoView();
-   });
-  }
+function practiceSet(set,box,after){
+ let items,shown,armed;
+ function start(){
+  items=prep(set.qs);shown=false;armed=false;
+  box.innerHTML=items.map(()=>'<div class="card" data-q></div>').join('')+'<div class="card" data-foot></div>';
   items.forEach((_,k)=>draw(k));end();
  }
- open();
+ const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
+ function draw(k){const it=items[k],el=box.querySelectorAll('[data-q]')[k];
+  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct!':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e||'')}</p>`:''}`;
+  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);armed=false;draw(k);end();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+ }
+ function end(){
+  const foot=box.querySelector('[data-foot]'),left=items.length-answered(),right=items.filter(isRight).length;
+  foot.innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p><button data-again>Retake this set</button>`
+   :`<p class="mute">${answered()} of ${items.length} answered</p><button class="p" data-check ${items.some(it=>it.sel.size)?'':'disabled'}>${armed?`Check anyway (${left} not finished)`:'Check answers'}</button>`;
+  if(shown)foot.querySelector('[data-again]').onclick=()=>{start();window.scrollTo(0,0)};
+  else foot.querySelector('[data-check]').onclick=()=>{
+   if(answered()<items.length&&!armed){armed=true;end();return}
+   shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();after();
+   items.forEach((_,k)=>draw(k));end();box.scrollIntoView();
+  };
+ }
+ start();
 }
 
 // the easy-to-mix-up pairs, shown on the concept page of the topics they belong to (numbers are topic positions)
