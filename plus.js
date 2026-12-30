@@ -39,7 +39,7 @@ function dashboard(){
  const t=stats(ALL),missed=ALL.filter(q=>prog[q.id]===0).length;
  const tile=(label,value,note)=>`<div class="card tile"><span class="mute">${label}</span><b>${value}</b><span class="mute">${note}</span></div>`;
  $('app').insertAdjacentHTML('beforeend',`<section class="dash" aria-label="Your dashboard">
- <div class="tiles">${tile('Exam in','<span id="countdown">–</span>',date?'':'Set a date in Study plan')}${tile('Today',days[dayKey()]||0,'questions answered')}${tile('Streak',streak(),'days in a row')}${tile('Correct',t.done?Math.round(100*t.right/t.done)+'%':'–',`${t.done} of ${t.n} tried`)}</div>
+ <div class="tiles">${tile('Exam in','<span id="countdown" style="white-space:nowrap;font-size:.8em">–</span>',date?'':'Set a date in Study plan')}${tile('Today',days[dayKey()]||0,'questions answered')}${tile('Streak',streak(),'days in a row')}${tile('Correct',t.done?Math.round(100*t.right/t.done)+'%':'–',`${t.done} of ${t.n} tried`)}</div>
  <div class="card"><b>Quick practice</b><div class="row"><button data-q="8">10 minutes</button><button data-q="20">25 minutes</button><button data-q="40">50 minutes</button>
  <button class="p" id="new25">25 new questions</button><button id="miss" ${missed?'':'disabled'}>${missed} missed</button></div></div>${performance()}</section>`);
  if(date)countdown(date);
