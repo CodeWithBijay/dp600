@@ -210,11 +210,13 @@ const FC_TOPIC={"fc-dfg-001":54,"fc-dfg-002":54,"fc-dfg-003":54,"fc-dfg-004":54,
 function topicCards(deck,box,after){
  const srs=load('dp600.srs',{}),today=dayKey();
  const due=c=>!srs[c[0]]?1:srs[c[0]][1]<=today?0:2;
- let queue=[...deck].sort((a,b)=>due(a)-due(b)),back=false,done=0;
+ const known=()=>deck.filter(c=>prog['card-'+c[0]]).length;
+ const tally=()=>`<p><b>${known()} of ${deck.length} known</b> · ${known()===deck.length?'✓ Flashcards done':'the ✓ appears when every card is rated Good or Easy'}</p>`;
+ let queue=[...deck].sort((a,b)=>!!prog['card-'+a[0]]-!!prog['card-'+b[0]]||due(a)-due(b)),back=false,done=0;
  function draw(){
   const c=queue[0];
-  if(!c){box.innerHTML=`<div class="card"><p>You reviewed ${done} cards in this topic.</p><button class="p" data-again>Go through them again</button></div>`;box.querySelector('[data-again]').onclick=()=>{queue=[...deck];done=0;draw()};return}
-  box.innerHTML=`<p class="mute">${queue.length} of ${deck.length} cards left</p><button class="card flash" data-flip style="white-space:pre-line">${back?'<span class="mute">Answer</span><br>':''}${md(c[back?2:1])}</button>
+  if(!c){box.innerHTML=`${tally()}<div class="card"><p>You reviewed ${done} cards in this topic.</p><button class="p" data-again>Go through them again</button></div>`;box.querySelector('[data-again]').onclick=()=>{queue=[...deck];done=0;draw()};return}
+  box.innerHTML=`${tally()}<p class="mute">${queue.length} of ${deck.length} cards left</p><button class="card flash" data-flip style="white-space:pre-line">${back?'<span class="mute">Answer</span><br>':''}${md(c[back?2:1])}</button>
   <div class="row">${back?'<button data-g="0">Again</button><button class="p" data-g="1">Good</button><button data-g="2">Easy</button>':'<span class="mute">Select the card to see the answer.</span>'}</div>`;
   box.querySelector('[data-flip]').onclick=()=>{back=!back;draw();box.querySelector('[data-flip]').focus()};
   box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g,n=g?Math.min(5,(srs[c[0]]?.[0]||0)+g):0,d=new Date();d.setDate(d.getDate()+WAIT[n]);
