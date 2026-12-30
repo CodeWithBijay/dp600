@@ -321,11 +321,12 @@ function sectionTest(gi){
  $('app').querySelectorAll('[data-sub]').forEach(b=>{b.classList.remove('sel');b.removeAttribute('aria-current');b.onclick=()=>{topic(cur,b.dataset.sub);window.scrollTo(0,0)}});
  if(window.innerWidth<=760&&tocOpen)$('tog').click();
  const items=prep(secPick(gi));let shown=false,armed=false;
- art.innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(GROUPS[gi])}: mock test</h2><p class="mute">${items.length} questions · no time limit · answers show after you submit</p></div>
+ art.innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(GROUPS[gi])}: mock test</h2><p class="mute">${items.length} questions · no time limit · check each answer as you go, then submit for your score</p></div>
  <div id="secTop"></div>${items.map((_,k)=>`<div class="card" id="s${k}"></div>`).join('')}<div class="card" id="secFoot"></div>`;
  const answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
  function draw(k){const it=items[k],el=$('s'+k);
-  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct.':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e)}</p>`:''}`;
+  el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown||it.shown)}${shown||it.shown?`<p><b>${isRight(it)?'Correct.':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e)}</p>`:`<div class="row"><button data-c ${it.sel.size===it.q.n?'':'disabled'}>Check answer</button></div>`}`;
+  const c=el.querySelector('[data-c]');if(c)c.onclick=()=>{it.shown=true;draw(k)};
   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);armed=false;draw(k);foot();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
  }
  function foot(){
@@ -352,7 +353,7 @@ function sectionTest(gi){
 const MOCK=[[0,17],[1,31],[2,17]];
 function mock(){
  if(exam&&!exam.done)return sit();
- html(`<div class="card"><h2 style="margin-top:0">Mock exam</h2><p>65 questions weighted by domain, 100 minutes, no feedback until you submit.</p>
+ html(`<div class="card"><h2 style="margin-top:0">Mock exam</h2><p>65 questions weighted by domain, 100 minutes. Pick an answer and press Check answer to see why.</p>
  <p class="mute">The real exam is scaled and needs 700 of 1000. That is not the same as 70%. Aim for 80% or more here before booking. The real exam also includes formats such as case studies.</p>
  <button class="p" id="begin">Start exam</button></div>`);
  $('begin').onclick=()=>{const l=MOCK.flatMap(([d,n])=>shuffle(ALL.filter(q=>q.d===d)).slice(0,n));exam={items:prep(shuffle(l)),k:0,end:Date.now()+100*60000,done:false,armed:false};sit()};
@@ -360,13 +361,14 @@ function mock(){
 function sit(){
  clearInterval(timer);const x=exam,it=x.items[x.k],answered=x.items.filter(i=>i.sel.size).length;
  html(`<div class="row"><b id="clock"></b><span class="mute">Question ${x.k+1} of ${x.items.length} · ${answered} answered</span></div>
- <div class="card">${head(it)}${optsHtml(it,false)}<div class="row"><button id="prev" ${x.k?'':'disabled'}>Previous</button><button id="nx" ${x.k<x.items.length-1?'':'disabled'}>Next</button>
+ <div class="card">${head(it)}${optsHtml(it,!!it.shown)}${it.shown?`<p role="status"><b>${isRight(it)?'Correct!':'Not quite.'}</b> ${md(it.q.e||'')}</p>`:`<div class="row"><button class="p" id="chk" ${it.sel.size===it.q.n?'':'disabled'}>Check answer</button></div>`}<div class="row"><button id="prev" ${x.k?'':'disabled'}>Previous</button><button id="nx" ${x.k<x.items.length-1?'':'disabled'}>Next</button>
  <button class="p" id="submit">${x.armed?`Submit now (${x.items.length-answered} unanswered)`:'Submit exam'}</button></div></div>
- <div class="row">${x.items.map((i,n)=>`<button data-j="${n}" class="${n===x.k?'p':''}" style="min-width:44px;${i.sel.size?'border-color:var(--acc);border-width:2px':''}">${n+1}</button>`).join('')}</div>`);
+ <div class="row">${x.items.map((i,n)=>`<button data-j="${n}" class="${n===x.k?'p':''}" style="min-width:44px;${i.sel.size?`border-color:var(--${i.shown?isRight(i)?'ok':'no':'acc'});border-width:2px`:''}">${n+1}</button>`).join('')}</div>`);
  const tick=()=>{const s=Math.max(0,Math.round((x.end-Date.now())/1000));$('clock').textContent=`⏱ ${s/60|0}:${String(s%60).padStart(2,'0')}`;if(!s)finish()};
  timer=setInterval(tick,1000);tick();if(x.done)return;
  $('app').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);x.armed=false;sit()});
  $('app').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{x.k=+b.dataset.j;sit()});
+ if($('chk'))$('chk').onclick=()=>{it.shown=true;sit()};
  $('prev').onclick=()=>{x.k--;sit()};$('nx').onclick=()=>{x.k++;sit()};
  $('submit').onclick=()=>{if(x.armed)finish();else{x.armed=true;sit()}};
 }
