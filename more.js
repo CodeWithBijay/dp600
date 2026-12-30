@@ -12,13 +12,14 @@ function plan(){
  const left=date?Math.ceil((new Date(date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
  const weak=SKILLS.map((s,i)=>{const t=stats(ALL.filter(q=>q.s===i));return{i,...t,p:t.done?t.right/t.done:1}}).filter(x=>x.p<1).sort((a,b)=>a.p-b.p).slice(0,6);
  const days=planDays();
- html(`<div class="card"><h2 style="margin-top:0">14-day study plan</h2><p><label for="exd">Your exam date</label> <input type="date" id="exd" value="${esc(date)}"></p>
+ html(`<div class="card"><h2 style="margin-top:0">14-day study plan</h2><p><label for="exd">Your exam date</label> <input type="date" id="exd" value="${esc(date)}"> <label for="ext">Start time</label> <input type="time" id="ext" value="${esc(examTime())}"></p>
  <p>${left===null?'Pick a date to see how many days are left.':left<0?'That date has passed. Pick a new one.':`<b>${left}</b> day${left===1?'':'s'} to go.`}</p>
  <p class="mute">A day is ticked when every quiz question in its topics was last answered correctly.</p></div>
  <div class="card"><h3 style="margin-top:0">Weak areas</h3>${weak.length?weak.map(x=>`<p>${go2(x.i)} <span class="mute">${x.right} of ${x.done} right</span></p>`).join('')+'<button class="p" id="fix">Practise my weak areas</button>':'<p>Nothing yet. Topics where you miss questions will show here.</p>'}</div>
  ${days.map(([name,t],k)=>{const ok=t.length?t.every(topicDone):k===days.length-1&&bestMock()>=80;return`<details class="card"><summary><b>${ok?'✓ ':''}Day ${k+1}:</b> ${name}${t.length?` (${t.filter(topicDone).length}/${t.length})`:''}</summary>
  ${t.length?`<div class="group"><div class="row">${t.map(go2).join('')}</div></div>`:`<p>${k===days.length-1?'Take the mock exam, then work through the weak areas above. Aim for 80% or more.':'Do the Lab tasks and the case studies in their topics.'}</p>`}</details>`}).join('')}`);
  $('app').insertAdjacentHTML('beforeend',`<div class="card"><h3 style="margin-top:0">Exam strategy sheets</h3><p class="mute">By mattamundson (dp600-stark-v2), used with permission.</p>${[8,22,23].map(n=>refHtml(REF[n])).join('')}</div>`);
+ $('ext').onchange=e=>{try{localStorage.setItem('dp600.time',e.target.value)}catch(x){}};
  $('exd').onchange=e=>{try{localStorage.setItem('dp600.date',e.target.value)}catch(x){}plan()};
  if($('fix'))$('fix').onclick=()=>run(pick(ALL.filter(q=>weak.some(x=>x.i===q.s)),15));
  wireTopics();

@@ -21,14 +21,28 @@ function performance(){
  <div class="card"><h3 style="margin-top:0">Questions answered, last 14 days</h3><p class="mute">${total} in total</p><div class="cols">${last.map(([d,n])=>`<div title="${d.toLocaleDateString()}: ${n} questions"><em>${n||''}</em><i style="height:${Math.round(90*n/max)}px"></i><span>${d.getDate()}</span></div>`).join('')}</div></div>`;
 }
 
+// live hours, minutes and seconds until the exam starts (08:00 unless another time is set in Study plan)
+const examTime=()=>{try{return localStorage.getItem('dp600.time')||'08:00'}catch(e){return'08:00'}};
+function countdown(date){
+ const el=$('countdown'),note=el.closest('.tile').lastElementChild,at=new Date(date+'T'+examTime());
+ let timer=0;
+ const paint=()=>{if(!el.isConnected)return clearInterval(timer);
+  const s=Math.floor((at-Date.now())/1000),two=n=>String(n).padStart(2,'0');
+  el.textContent=s>0?`${Math.floor(s/3600)}h ${two(Math.floor(s/60)%60)}m ${two(s%60)}s`:'–';
+  note.textContent=s>0?at.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Exam time has passed';
+ };
+ paint();timer=setInterval(paint,1000);
+}
+
 function dashboard(){
  let date='';try{date=localStorage.getItem('dp600.date')||''}catch(e){}
- const left=date?Math.ceil((new Date(date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null,t=stats(ALL),missed=ALL.filter(q=>prog[q.id]===0).length;
+ const t=stats(ALL),missed=ALL.filter(q=>prog[q.id]===0).length;
  const tile=(label,value,note)=>`<div class="card tile"><span class="mute">${label}</span><b>${value}</b><span class="mute">${note}</span></div>`;
  $('app').insertAdjacentHTML('beforeend',`<section class="dash" aria-label="Your dashboard">
- <div class="tiles">${tile('Exam in',left===null||left<0?'–':left+' days',left===null?'Set a date in Study plan':'Keep going')}${tile('Today',days[dayKey()]||0,'questions answered')}${tile('Streak',streak(),'days in a row')}${tile('Correct',t.done?Math.round(100*t.right/t.done)+'%':'–',`${t.done} of ${t.n} tried`)}</div>
+ <div class="tiles">${tile('Exam in','<span id="countdown">–</span>',date?'':'Set a date in Study plan')}${tile('Today',days[dayKey()]||0,'questions answered')}${tile('Streak',streak(),'days in a row')}${tile('Correct',t.done?Math.round(100*t.right/t.done)+'%':'–',`${t.done} of ${t.n} tried`)}</div>
  <div class="card"><b>Quick practice</b><div class="row"><button data-q="8">10 minutes</button><button data-q="20">25 minutes</button><button data-q="40">50 minutes</button>
  <button class="p" id="new25">25 new questions</button><button id="miss" ${missed?'':'disabled'}>${missed} missed</button></div></div>${performance()}</section>`);
+ if(date)countdown(date);
  $('app').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{go('practice');run(pick(ALL,+b.dataset.q))});
  $('new25').onclick=()=>{go('practice');run(shuffle(unseen().length?unseen():ALL).slice(0,25))};
  $('miss').onclick=()=>{go('practice');run(shuffle(ALL.filter(q=>prog[q.id]===0)).slice(0,25))};
