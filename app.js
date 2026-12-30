@@ -27,8 +27,46 @@ const html=h=>$('app').innerHTML=h;
 $('homeBar').onclick=()=>{go('home');window.scrollTo(0,0)};
 
 let openGroup=null;
-function home(){openGroup=null;html(roadmap()+`<div class="card"><h3 style="margin-top:0">Whole exam</h3><div class="row">${['practice','tests','mock','progress','official'].map(k=>`<button data-go="${k}">${VIEWS[k]}</button>`).join('')}</div></div>`);wireRoad();
- $('app').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{go(b.dataset.go);window.scrollTo(0,0)});dashboard()}
+function home(){openGroup=null;html(roadmap()+`<div id="randomTest"></div><div class="card"><h3 style="margin-top:0">Whole exam</h3><div class="row">${['practice','tests','mock','progress','official'].map(k=>`<button data-go="${k}">${VIEWS[k]}</button>`).join('')}</div></div>`);wireRoad();
+ $('app').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{go(b.dataset.go);window.scrollTo(0,0)});randomTest();dashboard()}
+// Random test on Home: 10 existing questions mixed from the sub topics of the chosen topic
+const RT_SIZE=10;
+function randomPick(gi){
+ const piles=shuffle(SKILLS.map((x,i)=>i).filter(i=>gi<0||SKILLS[i].g===GROUPS[gi])).map(i=>shuffle(ALL.filter(q=>q.s===i))),out=[];
+ while(out.length<RT_SIZE&&piles.some(p=>p.length))piles.forEach(p=>{if(p.length&&out.length<RT_SIZE)out.push(p.shift())});
+ return shuffle(out);
+}
+let rtTopic=-1;
+function randomTest(){
+ const box=$('randomTest');
+ box.innerHTML=`<div class="card"><h3 style="margin-top:0">🎲 Random test</h3><p class="mute">${RT_SIZE} questions mixed from the sub topics of the topic you choose.</p>
+ <div class="row"><select id="rtPick" aria-label="Topic" style="max-width:100%"><option value="-1">All topics</option>${GROUPS.map((g,n)=>`<option value="${n}" ${n===rtTopic?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="p" id="rtStart">Start test</button></div></div><div id="rtQuiz"></div>`;
+ $('rtPick').onchange=e=>{rtTopic=+e.target.value;$('rtQuiz').innerHTML=''};
+ $('rtStart').onclick=()=>{rtTopic=+$('rtPick').value;run()};
+ function run(){
+  const items=prep(randomPick(rtTopic)),area=$('rtQuiz');let shown=false,armed=false;
+  area.innerHTML=items.map(()=>'<div class="card" data-q></div>').join('')+'<div class="card" data-foot></div>';
+  const cards=area.querySelectorAll('[data-q]'),foot=area.querySelector('[data-foot]'),answered=()=>items.filter(it=>it.sel.size===it.q.n).length;
+  function draw(k){const it=items[k],el=cards[k];
+   el.innerHTML=`<p class="mute">Question ${k+1} of ${items.length}</p>${head(it)}${optsHtml(it,shown)}${shown?`<p><b>${isRight(it)?'Correct!':it.sel.size?'Not quite.':'Not answered.'}</b> ${md(it.q.e||'')}</p>`:''}`;
+   el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{toggle(it,+b.dataset.o);armed=false;draw(k);end();el.querySelector(`[data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+  }
+  function end(){
+   const left=items.length-answered(),right=items.filter(isRight).length;
+   foot.innerHTML=shown?`<p role="status"><b>Score: ${right} of ${items.length} (${Math.round(100*right/items.length)}%)</b></p><div class="row"><button class="p" data-new>New random test</button><button data-close>Close</button></div>`
+    :`<p class="mute">${answered()} of ${items.length} answered</p><div class="row"><button class="p" data-check ${items.some(it=>it.sel.size)?'':'disabled'}>${armed?`Check anyway (${left} not finished)`:'Check answers'}</button><button data-close>Close</button></div>`;
+   foot.querySelector('[data-close]').onclick=()=>{area.innerHTML='';box.scrollIntoView()};
+   if(shown)foot.querySelector('[data-new]').onclick=()=>{run()};
+   else foot.querySelector('[data-check]').onclick=()=>{
+    if(answered()<items.length&&!armed){armed=true;end();return}
+    shown=true;const done=items.filter(it=>it.sel.size);done.forEach(it=>prog[it.q.id]=isRight(it)?1:0);tick(done.length);save();
+    items.forEach((_,k)=>draw(k));end();foot.scrollIntoView({block:'center'});
+   };
+  }
+  items.forEach((_,k)=>draw(k));end();area.scrollIntoView();
+ }
+}
+
 // topics of one section, shown under the road map when its circle is clicked
 function showGroup(g,stop){
  openGroup=openGroup===g?null:g;
